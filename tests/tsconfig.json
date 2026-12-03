@@ -1,0 +1,9 @@
+{
+  // Unit and end-to-end tests, plus the test runners' configs, which `nuxt typecheck` does not cover.
+  "extends": "../.nuxt/tsconfig.app.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["./**/*.ts", "../playwright.config.ts", "../vitest.config.ts"]
+}

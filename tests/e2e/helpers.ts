@@ -1,0 +1,83 @@
+import { deflateSync, crc32 } from 'node:zlib'
+import { expect, type Locator, type Page } from '@playwright/test'
+
+/** Minimal RGB PNG of a single colour, so tests never download real covers. */
+export function solidPng(width: number, height: number, [r, g, b]: [number, number, number]): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(data.length)
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data])
+    const crc = Buffer.alloc(4)
+    crc.writeUInt32BE(crc32(body))
+    return Buffer.concat([length, body, crc])
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width, 0)
+  header.writeUInt32BE(height, 4)
+  header.set([8, 2, 0, 0, 0], 8) // 8-bit, truecolour
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: width }, () => [r, g, b]).flat())])
+  const pixels = Buffer.concat(Array.from({ length: height }, () => row))
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(pixels)),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+export const COVER_RGB: [number, number, number] = [200, 30, 90]
+
+/**
+ * Serve every cover (direct CDNs and the /api/img proxy) from memory, with CORS headers.
+ * URLs containing one of `failing` answer 404 instead.
+ */
+export async function routeCovers(page: Page, failing: string[] = []) {
+  const body = solidPng(46, 65, COVER_RGB)
+  const handler = async (route: Parameters<Parameters<Page['route']>[1]>[0]) => {
+    const url = decodeURIComponent(route.request().url())
+    if (failing.some(part => url.includes(part))) {
+      await route.fulfill({ status: 404, body: '' })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      body,
+      headers: { 'Content-Type': 'image/png', 'Access-Control-Allow-Origin': '*' },
+    })
+  }
+  for (const pattern of ['https://s4.anilist.co/**', 'https://images.ranobedb.org/**', 'https://cdn.mangaupdates.com/**', '**/api/img?**']) {
+    await page.route(pattern, handler)
+  }
+}
+
+export async function openSample(page: Page) {
+  await page.goto('/editor')
+  await page.getByRole('button', { name: 'Load sample' }).click()
+  await expect(page.locator('#unranked-heading')).toContainText('(12)')
+}
+
+export const tier = (page: Page, index: number) => page.locator('[data-tier-id]').nth(index).locator('[data-container]')
+export const unranked = (page: Page) => page.locator('[data-container="unranked"]')
+
+export async function itemIds(container: Locator): Promise<string[]> {
+  return container.locator('[data-item-id]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.itemId!))
+}
+
+/**
+ * Drag with the mouse in small steps. SortableJS (fallback mode) samples the pointer every
+ * 50 ms, so an instant jump would be missed.
+ */
+export async function dragWithMouse(page: Page, source: Locator, target: Locator, offset = { x: 30, y: 40 }) {
+  const from = (await source.boundingBox())!
+  const to = (await target.boundingBox())!
+  const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
+  const end = { x: to.x + offset.x, y: to.y + offset.y }
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  for (let step = 1; step <= 12; step++) {
+    await page.mouse.move(start.x + ((end.x - start.x) * step) / 12, start.y + ((end.y - start.y) * step) / 12)
+    await page.waitForTimeout(25)
+  }
+  await page.waitForTimeout(120)
+  await page.mouse.up()
+}

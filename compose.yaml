@@ -1,0 +1,13 @@
+services:
+  tiermaker:
+    build: .
+    image: tiermaker:latest
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      # Keeps the cover image cache across restarts and upgrades.
+      - img-cache:/app/.data
+
+volumes:
+  img-cache:
