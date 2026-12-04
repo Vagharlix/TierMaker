@@ -103,7 +103,10 @@ TierMaker/
 ├── .github/workflows/          # checks.yml, e2e.yml, release.yml
 ├── .github/release-install.md  # bas des notes de release (comment lancer l'image)
 ├── .claude/hooks/session-start.sh  # sessions cloud : pnpm install si le lockfile a changé
-├── Dockerfile, compose.yaml
+├── Dockerfile, compose.yaml    # .dockerignore exclut docs/, deploy/, scripts/, tests/
+├── deploy/                     # compose.yaml + Caddyfile (HTTPS auto), validés avec `caddy adapt --validate`
+├── docs/                       # deployment.md, development.md, assets/ (captures du README)
+├── scripts/readme-screens.mjs  # captures du README sur un serveur lancé, données réelles (réseau requis)
 └── nuxt.config.ts              # routeRules : / prérendu, /editor en SPA ; stockage Nitro img-cache
 ```
 
@@ -137,9 +140,9 @@ Pièges connus :
 
 **Fait (phase 0)** : projet Nuxt, éditeur avec glisser-déposer (souris / tactile), clavier, menu contextuel, panneau d'aperçu ; tiers modifiables ; export PNG ; proxy d'images ; Docker ; CI.
 
-**Fait (phase 1, en cours)** : persistance IndexedDB (Dexie) avec sauvegarde auto, bibliothèque de listes, export / import JSON avec validation et réparation, page About ; recherche AniList + RanobeDB + MangaUpdates sans doublon (ids croisés puis titres normalisés + année ±3), aperçu avec résumé, ajout par bouton, clavier ou glisser ; import AniList par pseudo et MAL par XML (Unranked par défaut, ou par score) ; export CSV.
+**Fait (phase 1)** : persistance IndexedDB (Dexie) avec sauvegarde auto, bibliothèque de listes, export / import JSON avec validation et réparation, page About ; recherche AniList + RanobeDB + MangaUpdates sans doublon (ids croisés puis titres normalisés + année ±3), aperçu avec résumé, ajout par bouton, clavier ou glisser ; import AniList par pseudo et MAL par XML (Unranked par défaut, ou par score) ; export CSV ; README au format des autres projets, `docs/deployment.md` (Caddy), `docs/development.md`.
 
-**À faire (phase 1)** : README au format des autres projets + `docs/development.md` ; exemple de déploiement (Caddy).
+**Avant la première release** : écrire `.github/release-notes.md` + version `0.1.0` (le merge publie l'image `ghcr.io/vagharlix/tiermaker`, que le README et `deploy/` utilisent déjà) ; si les captures changent, relancer `scripts/readme-screens.mjs`.
 
 **Phase 2** : ajout manuel d'un élément, lien de partage, import Kitsu / MangaUpdates, nouvel essai WLNUpdates, import MAL par pseudo (optionnel).
 

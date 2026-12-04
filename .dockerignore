@@ -17,3 +17,8 @@ blob-report
 !.env.example
 Dockerfile
 .dockerignore
+docs
+deploy
+scripts
+tests
+*.md
