@@ -133,6 +133,7 @@ const exportItems = computed<DropdownMenuItem[]>(() => [
           </div>
         </div>
 
+        <SearchPanel />
         <TierItemPreview />
         <TierBoard />
 
@@ -144,6 +145,7 @@ const exportItems = computed<DropdownMenuItem[]>(() => [
             <li><UKbd value="1" />–<UKbd value="9" /> move the focused cover to that tier, <UKbd value="0" /> back to Unranked</li>
             <li><UKbd value="alt" /> + arrows move it within or between tiers; arrows alone move the focus</li>
             <li><UKbd value="enter" /> shows its details, <UKbd value="delete" /> removes it; right-click opens the menu</li>
+            <li><UKbd value="/" /> goes to the search box; on a result, <UKbd value="1" />–<UKbd value="9" /> adds it to that tier and <UKbd value="0" /> to Unranked</li>
           </ul>
         </details>
       </template>

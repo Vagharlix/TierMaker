@@ -18,7 +18,7 @@ export default defineConfig({
   },
   projects: [
     // Tall enough for the six tiers and the Unranked pool to be on screen together while dragging.
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 1000 } }, testIgnore: /touch\.spec/ },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 1200 } }, testIgnore: /touch\.spec/ },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /touch\.spec/ },
   ],
   webServer: {

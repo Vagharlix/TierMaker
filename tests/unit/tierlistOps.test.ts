@@ -54,7 +54,15 @@ describe('addMedia', () => {
   it('does not confuse the same id on two providers', () => {
     const { list } = listWith(0)
     addMedia(list, media('100'))
-    expect(findDuplicateItem(list, media('100', { ref: { provider: 'ranobedb', id: '100' } }))).toBeUndefined()
+    const other = media('100', { ref: { provider: 'ranobedb', id: '100' }, title: { fallback: 'Another work' } })
+    expect(findDuplicateItem(list, other)).toBeUndefined()
+  })
+
+  it('recognises the same work from another source by its title', () => {
+    const { list } = listWith(0)
+    addMedia(list, media('100', { year: 2015 }))
+    const sameTitle = media('7', { ref: { provider: 'mangaupdates', id: '7' }, title: { fallback: 'WORK 100 (Novel)' }, year: 2014 })
+    expect(addMedia(list, sameTitle).status).toBe('duplicate')
   })
 })
 

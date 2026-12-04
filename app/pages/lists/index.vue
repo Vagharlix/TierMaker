@@ -2,6 +2,7 @@
 import type { Category } from '#shared/types/tierlist'
 import { downloadListJson, readJsonFile } from '~/utils/exportFile'
 import { useDb } from '~/utils/db'
+import { pruneDetails } from '~/utils/details'
 import { createList, createSampleList, deleteList, duplicateList, importList, renameList, type ListSummary } from '~/utils/library'
 
 useHead({ title: 'My tierlists · TierMaker' })
@@ -15,6 +16,8 @@ const renaming = ref<ListSummary | null>(null)
 const renameValue = ref('')
 const deleting = ref<ListSummary | null>(null)
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
+
+onMounted(() => void pruneDetails())
 
 function fail(title: string, cause: unknown) {
   toast.add({ title, description: cause instanceof Error ? cause.message : String(cause), color: 'error' })

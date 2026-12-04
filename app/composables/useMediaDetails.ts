@@ -1,0 +1,40 @@
+import type { MediaDetails } from '#shared/types/search'
+import type { ExternalRef } from '#shared/types/tierlist'
+import { loadDetails } from '~/utils/details'
+import { PROVIDER_NAMES } from '~/utils/providers'
+import { sourceErrorMessage } from '~/utils/search/sources'
+
+/** Details of the work shown in the preview panel: given with a search hit, cached, or fetched. */
+export function useMediaDetails(source: MaybeRefOrGetter<{ ref: ExternalRef, details?: MediaDetails } | null | undefined>) {
+  const details = shallowRef<MediaDetails | null>(null)
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+  let controller: AbortController | undefined
+
+  watch(() => toValue(source), async (media) => {
+    controller?.abort()
+    error.value = null
+    details.value = media?.details ?? null
+    if (!media || media.details) {
+      loading.value = false
+      return
+    }
+    const current = new AbortController()
+    controller = current
+    loading.value = true
+    try {
+      const loaded = await loadDetails(media.ref, current.signal)
+      if (!current.signal.aborted) details.value = loaded
+    }
+    catch (cause) {
+      if (!current.signal.aborted) error.value = sourceErrorMessage(PROVIDER_NAMES[media.ref.provider], cause)
+    }
+    finally {
+      if (!current.signal.aborted) loading.value = false
+    }
+  }, { immediate: true })
+
+  onScopeDispose(() => controller?.abort())
+
+  return { details, loading, error }
+}

@@ -39,8 +39,8 @@ docker compose up -d --build # image locale, http://localhost:3000
 ```
 
 Dans une session cloud, `fetch` de Node ignore le proxy de l'agent : lancer le serveur avec
-`NODE_USE_ENV_PROXY=1 pnpm dev` pour que `/api/img` (et les futures routes MangaUpdates /
-RanobeDB) puissent sortir. Pour `docker build` derrière ce proxy : `--network host`,
+`NODE_USE_ENV_PROXY=1 pnpm dev` pour que `/api/img` et les routes MangaUpdates / RanobeDB
+puissent sortir. Pour `docker build` derrière ce proxy : `--network host`,
 `--build-arg HTTPS_PROXY=$HTTPS_PROXY` et `--secret id=extra_ca,src=/root/.ccr/ca-bundle.crt`.
 
 ---
@@ -54,11 +54,16 @@ TierMaker/
 │   ├── pages/lists/index.vue   # bibliothèque (ssr: false) : créer, renommer, dupliquer, exporter, supprimer, importer
 │   ├── pages/lists/[id].vue    # éditeur d'une liste (ssr: false) ; /editor redirige vers /lists
 │   ├── components/tier/        # TierBoard (menu contextuel), TierRow (label + popover d'édition),
-│   │                           #   TierItemCard (couverture + raccourcis clavier), TierReserve, TierItemPreview
+│   │                           #   TierItemCard (couverture + raccourcis clavier), TierReserve,
+│   │                           #   TierItemPreview (aperçu d'un item OU d'un résultat de recherche, résumé)
+│   ├── components/search/      # SearchPanel (champ « / », résultats glissables en copie), SearchResultCard
 │   ├── components/library/     # LibraryCard, NewListModal (nommé LibraryNewListModal par Nuxt !)
 │   ├── components/CoverImage.vue  # SEUL <img> de couverture autorisé (cf. pièges)
 │   ├── composables/useLibrary.ts  # résumés des listes en direct (Dexie liveQuery)
-│   ├── stores/tierlist.ts      # store Pinia : liste ouverte (open(id)), sauvegarde auto 400 ms, annonces aria-live
+│   ├── composables/useWorkSearch.ts  # recherche au fil de la frappe (350 ms), sources en parallèle, cache mémoire
+│   ├── composables/useMediaDetails.ts  # détails de l'aperçu : fournis par le résultat, cache Dexie ou source
+│   ├── stores/tierlist.ts      # store Pinia : liste ouverte (open(id)), sauvegarde auto 400 ms, annonces aria-live,
+│   │                           #   candidate (résultat en aperçu), addResult / dragResult (dépôt d'un résultat)
 │   └── utils/
 │       ├── db.ts               # Dexie : tables lists et details ; plainList() avant toute écriture
 │       ├── library.ts          # créer / dupliquer / renommer / supprimer / importer (testé avec fake-indexeddb)
@@ -68,17 +73,26 @@ TierMaker/
 │       ├── dragOptions.ts      # options SortableJS partagées (forceFallback, délai tactile…)
 │       ├── tierPresets.ts      # tiers par défaut, palette, tailles de couverture, libellés de catégories
 │       ├── providers.ts        # noms des sources et liens vers leurs pages
+│       ├── details.ts          # résumés : fetchDetails / loadDetails (cache Dexie 7 j, purge à 30 j)
+│       ├── search/anilist.ts   # client GraphQL navigateur (requête par catégorie, 429 → pause jusqu'au reset)
+│       ├── search/merge.ts     # PUR : sameWork, mergeResults (Q12), createWorkIndex, toMediaSummary
+│       ├── search/sources.ts   # sources par catégorie (novel = AniList + RanobeDB + MangaUpdates), messages d'erreur
 │       ├── sampleData.ts       # 12 light novels réels (AniList, RanobeDB, MangaUpdates) pour « Load sample »
 │       └── ids.ts              # newId() (repli si crypto.randomUUID absent : site en HTTP simple)
 ├── shared/                     # partagé app + serveur (auto-importé)
 │   ├── types/tierlist.ts       # TierList, Tier, TierItem, MediaSummary, Category… (schemaVersion 1)
 │   ├── schemas/tierlist.ts     # validation Zod + réparation (IndexedDB et fichiers importés)
-│   └── utils/images.ts         # coverSrc() / isCanvasSafe() / liste blanche des CDN
+│   ├── types/search.ts         # SearchResult (MediaSummary + altTitles + details?), MediaDetails
+│   ├── utils/images.ts         # coverSrc() / isCanvasSafe() / liste blanche des CDN
+│   └── utils/text.ts           # plainText (HTML / Markdown → texte), normalizeTitle, stripFormatSuffix
 ├── server/
 │   ├── api/img.get.ts          # proxy d'images (liste blanche, 5 Mo, pas de redirection, cache disque 30 j)
-│   └── utils/imageProxy.ts
+│   ├── api/mangaupdates/       # search.get.ts (?q=, romans seulement), series/[id].get.ts
+│   ├── api/ranobedb/           # search.get.ts (?q=), series/[id].get.ts (ids AniList / MAL, résumé)
+│   └── utils/                  # imageProxy, upstream (UA générique, timeout, budget/min par hôte),
+│                               #   mangaupdates / ranobedb (mappers purs testés), searchQuery
 ├── tests/
-│   ├── unit/                   # Vitest (env node)
+│   ├── unit/                   # Vitest (env node) ; sourceFixtures.json = vraies réponses MU / RanobeDB réduites
 │   ├── e2e/                    # Playwright ; helpers.ts sert des couvertures PNG générées (aucun réseau)
 │   └── tsconfig.json           # typecheck des tests et des configs Vitest / Playwright
 ├── .github/workflows/          # checks.yml, e2e.yml, release.yml
@@ -94,6 +108,7 @@ Pièges connus :
 - **Un composant rendu dans une liste SortableJS doit avoir UN seul élément racine et aucun commentaire HTML à la racine du template** : en dev, Vue en fait un fragment et ne sait plus retirer le nœud déplacé (doublons à l'écran alors que l'état est juste).
 - SortableJS est en **`forceFallback`** (événements pointeur émulés) : même comportement souris / tactile / stylet, et pilotable par Playwright (le DnD HTML5 natif ne l'est pas). Il échantillonne la position toutes les 50 ms : dans un test, déplacer la souris par petits pas avec des pauses (`dragWithMouse`).
 - **Images** : toute couverture s'affiche avec `<CoverImage :url>` (jamais un `<img>` à la main) : même URL = même mode CORS partout. Le CDN d'AniList n'envoie `Access-Control-Allow-Origin` que si la requête porte une origine ; une couverture chargée une fois sans `crossorigin` (bibliothèque) était ensuite resservie depuis le cache à l'éditeur, bloquée, et l'export PNG perdait ses images. Les tests hermétiques ne reproduisent pas ce piège (les réponses routées ignorent le cache) : `E2E_LIVE=1` lance la variante sur les vrais CDN. Une image sans en-têtes CORS « tache » le canvas et casse l'export. Ajouter un CDN = l'ajouter à `PROXY_ALLOWED_HOSTS` (ou `DIRECT_CORS_HOSTS` s'il envoie `Access-Control-Allow-Origin`, à vérifier avec curl).
+- **Recherche** : AniList est appelé depuis le navigateur (CORS ouvert), MangaUpdates et RanobeDB via nos routes (pas de CORS chez eux ; `defineCachedFunction`, 1 h pour une recherche, 24 h pour une fiche). AniList n'expose pas `Retry-After` aux scripts : lire `X-RateLimit-Reset`. Les sources secondaires cherchent « large » : leurs résultats qui n'apportent pas une œuvre déjà trouvée ne sont gardés que s'ils contiennent tous les mots cherchés (`matchesTerms`). Un résultat glissé vers un tier arrive dans le `v-model` sous un id provisoire `result:…` (option `clone`) que `setContainerItems` remplace par un vrai item. Les détails RanobeDB (ids AniList / MAL) sont chargés après l'ajout et peuvent révéler un doublon, alors retiré.
 - `crypto.randomUUID` n'existe pas hors contexte sécurisé (HTTP simple) : utiliser `newId()`.
 - Les items d'une liste sont un `Record` (sérialisable en JSON) : le `delete` dynamique y est voulu (règle ESLint désactivée localement).
 - Le stockage `img-cache` (fs, `./.data/img-cache`) est relatif au **répertoire courant** du serveur : `/app/.data` dans l'image (volume).
@@ -116,9 +131,9 @@ Pièges connus :
 
 **Fait (phase 0)** : projet Nuxt, éditeur avec glisser-déposer (souris / tactile), clavier, menu contextuel, panneau d'aperçu ; tiers modifiables ; export PNG ; proxy d'images ; Docker ; CI.
 
-**Fait (phase 1, en cours)** : persistance IndexedDB (Dexie) avec sauvegarde auto, bibliothèque de listes, export / import JSON avec validation et réparation, page About.
+**Fait (phase 1, en cours)** : persistance IndexedDB (Dexie) avec sauvegarde auto, bibliothèque de listes, export / import JSON avec validation et réparation, page About ; recherche AniList + RanobeDB + MangaUpdates sans doublon (ids croisés puis titres normalisés + année ±3), aperçu avec résumé, ajout par bouton, clavier ou glisser.
 
-**À faire (phase 1)** : recherche AniList + MangaUpdates + RanobeDB sans doublon, aperçu avec résumé ; import AniList par pseudo et MAL par XML ; export CSV ; README au format des autres projets + `docs/development.md` ; exemple de déploiement (Caddy).
+**À faire (phase 1)** : import AniList par pseudo et MAL par XML ; export CSV ; README au format des autres projets + `docs/development.md` ; exemple de déploiement (Caddy).
 
 **Phase 2** : ajout manuel d'un élément, lien de partage, import Kitsu / MangaUpdates, nouvel essai WLNUpdates, import MAL par pseudo (optionnel).
 

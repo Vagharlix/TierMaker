@@ -4,6 +4,7 @@
  */
 import type { Category, MediaSummary, Tier, TierItem, TierList, TitleLanguage } from '#shared/types/tierlist'
 import { newId } from './ids'
+import { sameWork } from './search/merge'
 import { DEFAULT_SETTINGS, DEFAULT_TIERS, nextTierColor, type TierPreset } from './tierPresets'
 
 /** `null` stands for the reserve (unranked items). */
@@ -130,10 +131,15 @@ export function mediaKeys(media: MediaSummary): string[] {
   return [media.ref, ...media.crossRefs].map(ref => `${ref.provider}:${ref.id}`)
 }
 
-/** An item of the list that is the same work as `media` (decision Q12: no duplicates). */
-export function findDuplicateItem(list: TierList, media: MediaSummary): TierItem | undefined {
+/**
+ * An item of the list that is the same work as `media` (decision Q12: no duplicates), by shared
+ * id first, then by title and year for works known to different sources.
+ */
+export function findDuplicateItem(list: TierList, media: MediaSummary & { altTitles?: string[] }): TierItem | undefined {
   const keys = new Set(mediaKeys(media))
-  return Object.values(list.items).find(item => mediaKeys(item.media).some(key => keys.has(key)))
+  const items = Object.values(list.items)
+  return items.find(item => mediaKeys(item.media).some(key => keys.has(key)))
+    ?? items.find(item => sameWork(item.media, media))
 }
 
 export type AddMediaResult =

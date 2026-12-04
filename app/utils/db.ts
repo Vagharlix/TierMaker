@@ -3,15 +3,15 @@
  * only in their browser, so export (JSON) is the way to back them up or move them.
  */
 import Dexie, { type EntityTable } from 'dexie'
+import type { MediaDetails } from '#shared/types/search'
 import type { TierList } from '#shared/types/tierlist'
 
 /** Cached work details (summary…) fetched for the preview panel. */
 export interface StoredDetails {
   /** `${provider}:${id}` */
   key: string
-  description?: string
-  genres?: string[]
-  siteUrl?: string
+  details: MediaDetails
+  /** Epoch milliseconds */
   fetchedAt: number
 }
 

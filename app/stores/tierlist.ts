@@ -1,7 +1,11 @@
 import { defineStore } from 'pinia'
+import type { SearchResult } from '#shared/types/search'
 import type { MediaSummary, Tier, TierList } from '#shared/types/tierlist'
 import { parseTierList } from '#shared/schemas/tierlist'
 import { plainList, useDb } from '~/utils/db'
+import { loadDetails, rememberDetails } from '~/utils/details'
+import { newId } from '~/utils/ids'
+import { toMediaSummary } from '~/utils/search/merge'
 import type { TierPreset } from '~/utils/tierPresets'
 import * as ops from '~/utils/tierlistOps'
 
@@ -18,6 +22,10 @@ export const useTierlistStore = defineStore('tierlist', () => {
   const status = ref<'idle' | 'loading' | 'ready' | 'missing' | 'error'>('idle')
   const saveState = ref<SaveState>('saved')
   const selectedItemId = ref<string | null>(null)
+  /** Search result shown in the preview panel, not in the list yet. */
+  const candidate = ref<SearchResult | null>(null)
+  /** Search results being dragged into a tier, by the placeholder id the drop inserts. */
+  const draggedResults = new Map<string, SearchResult>()
   /** Last action, read out by an aria-live region for screen reader users. */
   const announcement = ref('')
 
@@ -72,6 +80,7 @@ export const useTierlistStore = defineStore('tierlist', () => {
     await flush()
     status.value = 'loading'
     selectedItemId.value = null
+    candidate.value = null
     try {
       const stored = await useDb().lists.get(id)
       if (!stored) {
@@ -119,10 +128,29 @@ export const useTierlistStore = defineStore('tierlist', () => {
     if (ops.moveItem(list.value, itemId, container, index)) announceLocation(itemId)
   }
 
-  /** Replace the ids of a tier or of the reserve; used by drag and drop (vue-draggable-plus v-model). */
+  /**
+   * Replace the ids of a tier or of the reserve; used by drag and drop (vue-draggable-plus v-model).
+   * A search result dropped there arrives as a placeholder id (see `dragResult`) and is added.
+   */
   function setContainerItems(container: ops.ContainerId, itemIds: string[]) {
     const ids = ops.containerItems(list.value, container)
-    if (ids) ids.splice(0, ids.length, ...itemIds)
+    if (!ids) return
+    const dropped = itemIds.findIndex(id => draggedResults.has(id))
+    if (dropped === -1) {
+      ids.splice(0, ids.length, ...itemIds)
+      return
+    }
+    const result = draggedResults.get(itemIds[dropped]!)!
+    draggedResults.clear()
+    ids.splice(0, ids.length, ...itemIds.filter(id => !!list.value.items[id]))
+    addResult(result, container, dropped)
+  }
+
+  /** Placeholder id standing for a search result while it is dragged (the `clone` of the drag). */
+  function dragResult(result: SearchResult): string {
+    const id = `result:${newId()}`
+    draggedResults.set(id, result)
+    return id
   }
 
   function moveItemVertically(itemId: string, delta: -1 | 1) {
@@ -144,6 +172,65 @@ export const useTierlistStore = defineStore('tierlist', () => {
     const result = ops.addMedia(list.value, media)
     if (result.status === 'added') announcement.value = `${itemTitle(result.item.id)} added to Unranked`
     return result
+  }
+
+  /** Where an item is, for messages: "tier S" or "Unranked". */
+  function itemPlace(itemId: string): string {
+    const location = ops.locateItem(list.value, itemId)
+    return location ? containerName(location.container) : 'the list'
+  }
+
+  /**
+   * Add a search result to a tier (or the reserve), unless the work is already in the list.
+   * Its details are cached, and those that bring ids from other sources complete the item.
+   */
+  function addResult(result: SearchResult, container: ops.ContainerId = null, index?: number): ops.AddMediaResult {
+    const added = ops.addMedia(list.value, toMediaSummary(result))
+    if (added.status === 'duplicate') {
+      announcement.value = `${itemTitle(added.item.id)} is already in ${itemPlace(added.item.id)}`
+      return added
+    }
+    if (added.status !== 'added') return added
+    const { item } = added
+    if (container !== null || index !== undefined) ops.moveItem(list.value, item.id, container, index)
+    announceLocation(item.id)
+    // Added from the preview: keep showing it, now as an item of the list.
+    if (candidate.value === result) select(item.id)
+    void completeItem(item.id, result)
+    return added
+  }
+
+  async function completeItem(itemId: string, result: SearchResult) {
+    let details = result.details ?? null
+    try {
+      if (details) await rememberDetails(result.ref, details)
+      else details = await loadDetails(result.ref)
+    }
+    catch {
+      return
+    }
+    const item = list.value.items[itemId]
+    if (!details || !item) return
+    const known = new Set(ops.mediaKeys(item.media))
+    const extra = details.crossRefs.filter(ref => !known.has(`${ref.provider}:${ref.id}`)
+      && !item.media.crossRefs.some(other => other.provider === ref.provider) && ref.provider !== item.media.ref.provider)
+    if (!extra.length) return
+    item.media.crossRefs.push(...extra.map(ref => ({ ...ref })))
+    // The new ids can reveal that the work was already there under another source.
+    const others = { ...list.value, items: Object.fromEntries(Object.entries(list.value.items).filter(([id]) => id !== itemId)) }
+    const duplicate = ops.findDuplicateItem(others, item.media)
+    if (duplicate) {
+      const title = itemTitle(itemId)
+      ops.removeItem(list.value, itemId)
+      if (selectedItemId.value === itemId) selectedItemId.value = duplicate.id
+      announcement.value = `${title} was already in ${itemPlace(duplicate.id)}`
+    }
+  }
+
+  /** Show a search result in the preview panel. */
+  function previewResult(result: SearchResult | null) {
+    candidate.value = result
+    if (result) selectedItemId.value = null
   }
 
   function addTier(preset?: Partial<TierPreset>, index?: number): Tier {
@@ -171,11 +258,13 @@ export const useTierlistStore = defineStore('tierlist', () => {
 
   function select(itemId: string | null) {
     selectedItemId.value = itemId
+    if (itemId) candidate.value = null
   }
 
   return {
-    list, status, ready, saveState, selectedItemId, selectedItem, itemCount, announcement,
+    list, status, ready, saveState, selectedItemId, selectedItem, itemCount, announcement, candidate,
     open, flush, moveItem, setContainerItems, announceLocation, moveItemVertically, moveItemHorizontally,
-    removeItem, addMedia, addTier, removeTier, clearTier, moveTier, updateTier, select, itemTitle,
+    removeItem, addMedia, addResult, dragResult, previewResult, addTier, removeTier, clearTier, moveTier,
+    updateTier, select, itemTitle, itemPlace,
   }
 })
