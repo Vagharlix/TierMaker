@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
 
 # ---- build ------------------------------------------------------------------
-FROM node:22-bookworm-slim AS build
+# The build stage runs on the builder's own platform: the Nitro output is plain JavaScript,
+# so a single build serves every target platform of the runtime stage (amd64, arm64).
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS build
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0

@@ -1,0 +1,63 @@
+name: E2E
+
+# Suite Playwright (Chromium : bureau + mobile émulé) sur le build de production
+# (`node .output/server/index.mjs`). Les couvertures sont servies par les tests
+# eux-mêmes : aucun appel réseau vers AniList, MangaUpdates ou RanobeDB.
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Annule un run précédent encore en cours sur la même ref (économise des minutes).
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      # Chromium seul, à la version de @playwright/test figée dans package.json.
+      - name: Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      # Trace enregistrée seulement au second essai d'un test qui a échoué.
+      - name: Run E2E
+        run: pnpm exec playwright test --trace on-first-retry
+        env:
+          E2E_PREVIEW: '1'
+
+      # ── Diagnostic en cas d'échec ──
+      - name: Upload report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
