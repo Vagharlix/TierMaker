@@ -33,12 +33,15 @@ export interface AniListMedia {
   volumes?: number | null
 }
 
-const MEDIA_FIELDS = `
+/** What a list item needs (imports fetch hundreds of works: no summaries). */
+export const MEDIA_SUMMARY_FIELDS = `
   id idMal type format status countryOfOrigin isAdult
   startDate { year }
   title { romaji english native }
   synonyms
   coverImage { large color }
+`
+const MEDIA_FIELDS = `${MEDIA_SUMMARY_FIELDS}
   description(asHtml: false)
   genres siteUrl episodes chapters volumes
 `
@@ -180,9 +183,10 @@ export async function aniListRequest<T>(query: string, variables: Record<string,
     throw new SourceError('AniList is busy', 429, delay)
   }
   const payload = await response.json().catch(() => null) as { data?: T, errors?: { message: string, status?: number }[] } | null
-  if (!response.ok || !payload?.data) {
-    const notFound = response.status === 404 || payload?.errors?.some(error => error.status === 404)
-    throw new SourceError(notFound ? 'Not found on AniList' : `AniList answered ${response.status}`, notFound ? 404 : response.status)
+  const firstError = payload?.errors?.[0]
+  if (!response.ok || !payload?.data || firstError) {
+    const status = firstError?.status ?? response.status
+    throw new SourceError(firstError?.message ?? `AniList answered ${response.status}`, status === 200 ? 500 : status)
   }
   return payload.data
 }

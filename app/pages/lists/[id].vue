@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { ItemSize, TitleLanguage } from '#shared/types/tierlist'
-import { downloadListJson } from '~/utils/exportFile'
+import { downloadListCsv, downloadListJson } from '~/utils/exportFile'
 import { downloadBlob, exportTierListPng, fileNameFor } from '~/utils/exportPng'
 import { CATEGORY_LABELS } from '~/utils/tierPresets'
 
@@ -10,6 +10,7 @@ const store = useTierlistStore()
 const toast = useToast()
 const exporting = ref(false)
 const includeUnranked = ref(false)
+const importOpen = ref(false)
 
 useHead({ title: () => (store.ready ? `${store.list.title} · TierMaker` : 'TierMaker') })
 
@@ -57,6 +58,7 @@ async function exportPng() {
 
 const exportItems = computed<DropdownMenuItem[]>(() => [
   { label: 'File to edit later (.json)', icon: 'i-lucide-file-json', onSelect: () => downloadListJson(store.list) },
+  { label: 'Spreadsheet (.csv)', icon: 'i-lucide-sheet', onSelect: () => downloadListCsv(store.list) },
 ])
 </script>
 
@@ -106,6 +108,7 @@ const exportItems = computed<DropdownMenuItem[]>(() => [
 
         <div class="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Tierlist actions">
           <UButton icon="i-lucide-plus" label="Add tier" color="neutral" variant="outline" @click="store.addTier()" />
+          <UButton icon="i-lucide-import" label="Import list" color="neutral" variant="outline" @click="importOpen = true" />
 
           <UPopover>
             <UButton icon="i-lucide-settings-2" label="Display" color="neutral" variant="outline" />
@@ -149,6 +152,8 @@ const exportItems = computed<DropdownMenuItem[]>(() => [
           </ul>
         </details>
       </template>
+
+      <ImportModal v-if="store.ready" v-model:open="importOpen" />
 
       <div class="sr-only" aria-live="polite" aria-atomic="true">
         {{ store.announcement }}

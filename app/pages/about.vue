@@ -49,7 +49,8 @@ const sources = [
         </h2>
         <ul class="list-disc space-y-1 pl-5">
           <li>Your tierlists are saved in your browser (IndexedDB) and never sent to our server. Clearing the site's data deletes them: export them (.json) to keep a copy.</li>
-          <li>Searches and AniList imports are sent from your browser to AniList. Web novel and light novel searches go through this site to MangaUpdates and RanobeDB, without any information about you.</li>
+          <li>Searches and AniList imports are sent from your browser to AniList. Web novel and light novel searches, and their summaries, go through this site to MangaUpdates and RanobeDB, without any information about you.</li>
+          <li>A MyAnimeList export file is read in your browser: only the ids of its works are sent to AniList, to find their covers and titles.</li>
           <li>Covers from MangaUpdates and RanobeDB are relayed and cached by this site so that they can be drawn in exported images.</li>
           <li>There are no cookies, no analytics and no trackers.</li>
         </ul>

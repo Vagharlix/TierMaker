@@ -1,4 +1,5 @@
 import type { TierList } from '#shared/types/tierlist'
+import { listToCsv } from './exportCsv'
 import { downloadBlob, fileNameFor } from './exportPng'
 
 /** The JSON file is the list itself (see shared/schemas/tierlist.ts), so it can be imported back. */
@@ -20,4 +21,8 @@ export async function readJsonFile(file: File): Promise<unknown> {
   catch {
     throw new Error('This file is not valid JSON.')
   }
+}
+
+export function downloadListCsv(list: TierList) {
+  downloadBlob(new Blob([listToCsv(list)], { type: 'text/csv;charset=utf-8' }), fileNameFor(list.title, 'csv'))
 }

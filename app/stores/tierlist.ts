@@ -227,6 +227,19 @@ export const useTierlistStore = defineStore('tierlist', () => {
     }
   }
 
+  /** Add the works of an import plan; returns how many were added. */
+  function importAdditions(additions: { media: MediaSummary, tierId: string | null }[]): number {
+    let added = 0
+    for (const { media, tierId } of additions) {
+      const result = ops.addMedia(list.value, media)
+      if (result.status !== 'added') continue
+      added++
+      if (tierId) ops.moveItem(list.value, result.item.id, tierId)
+    }
+    announcement.value = `${added} ${added === 1 ? 'work' : 'works'} imported`
+    return added
+  }
+
   /** Show a search result in the preview panel. */
   function previewResult(result: SearchResult | null) {
     candidate.value = result
@@ -264,7 +277,7 @@ export const useTierlistStore = defineStore('tierlist', () => {
   return {
     list, status, ready, saveState, selectedItemId, selectedItem, itemCount, announcement, candidate,
     open, flush, moveItem, setContainerItems, announceLocation, moveItemVertically, moveItemHorizontally,
-    removeItem, addMedia, addResult, dragResult, previewResult, addTier, removeTier, clearTier, moveTier,
+    removeItem, addMedia, addResult, dragResult, previewResult, importAdditions, addTier, removeTier, clearTier, moveTier,
     updateTier, select, itemTitle, itemPlace,
   }
 })
