@@ -94,19 +94,15 @@ function onKeydown(event: KeyboardEvent) {
     @keydown="onKeydown"
   >
     <template v-if="item">
-      <img
-        v-if="!imageFailed"
-        :src="coverSrc(item.media.coverUrl)"
-        :crossorigin="isCanvasSafe(item.media.coverUrl) ? 'anonymous' : undefined"
-        alt=""
-        draggable="false"
+      <CoverImage
+        v-if="!imageFailed && item.media.coverUrl"
+        :url="item.media.coverUrl"
         loading="lazy"
-        decoding="async"
         class="pointer-events-none size-full object-cover"
         @error="imageFailed = true"
-      >
+      />
       <span
-        v-if="imageFailed || store.list.settings.showTitles"
+        v-if="imageFailed || !item.media.coverUrl || store.list.settings.showTitles"
         class="pointer-events-none absolute inset-x-0 bottom-0 line-clamp-3 bg-black/75 px-1 py-0.5 text-[10px] leading-tight text-white"
       >{{ title }}</span>
     </template>

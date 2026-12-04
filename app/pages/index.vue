@@ -21,7 +21,7 @@ useHead({ title: 'TierMaker' })
       </li>
     </ul>
     <div>
-      <UButton to="/editor" size="xl" trailing-icon="i-lucide-arrow-right" label="Open the editor" />
+      <UButton to="/lists" size="xl" trailing-icon="i-lucide-arrow-right" label="Open my tierlists" />
     </div>
   </main>
 </template>

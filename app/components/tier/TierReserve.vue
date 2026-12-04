@@ -39,7 +39,7 @@ function onDragEnd(event: { item: HTMLElement }) {
       <TierItemCard v-for="id in store.list.unrankedItemIds" :key="id" :item-id="id" />
     </VueDraggable>
     <p v-if="!store.itemCount" class="px-3 pb-3 text-sm text-muted">
-      Nothing to rank yet. Use “Load sample” to try the editor.
+      Nothing to rank yet. Search for a work above, or import your list.
     </p>
   </section>
 </template>

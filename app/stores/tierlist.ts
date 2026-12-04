@@ -1,16 +1,27 @@
 import { defineStore } from 'pinia'
-import type { Category, MediaSummary, Tier, TierList } from '#shared/types/tierlist'
-import { SAMPLE_NOVELS } from '~/utils/sampleData'
-import { CATEGORY_LABELS, type TierPreset } from '~/utils/tierPresets'
+import type { MediaSummary, Tier, TierList } from '#shared/types/tierlist'
+import { parseTierList } from '#shared/schemas/tierlist'
+import { plainList, useDb } from '~/utils/db'
+import type { TierPreset } from '~/utils/tierPresets'
 import * as ops from '~/utils/tierlistOps'
 
-/** The tierlist being edited. Persistence (IndexedDB through Dexie) comes in phase 1. */
+export type SaveState = 'saved' | 'pending' | 'saving' | 'error'
+
+/**
+ * The tierlist being edited. It is loaded from IndexedDB by `open(id)` and saved back
+ * automatically, a moment after each change.
+ */
 export const useTierlistStore = defineStore('tierlist', () => {
-  const list = ref<TierList>(ops.createTierList('novel'))
+  /** Placeholder until a list is opened; `ready` tells them apart. */
+  const list = ref<TierList>(ops.createTierList('anime'))
+  const loadedId = ref<string | null>(null)
+  const status = ref<'idle' | 'loading' | 'ready' | 'missing' | 'error'>('idle')
+  const saveState = ref<SaveState>('saved')
   const selectedItemId = ref<string | null>(null)
   /** Last action, read out by an aria-live region for screen reader users. */
   const announcement = ref('')
 
+  const ready = computed(() => status.value === 'ready' && loadedId.value === list.value.id)
   const selectedItem = computed(() =>
     selectedItemId.value ? list.value.items[selectedItemId.value] ?? null : null)
   const itemCount = computed(() => Object.keys(list.value.items).length)
@@ -18,9 +29,75 @@ export const useTierlistStore = defineStore('tierlist', () => {
   // The modification date follows the content, whichever action or drag changed it.
   watch(
     () => [list.value.title, list.value.tiers, list.value.unrankedItemIds, list.value.items, list.value.settings],
-    () => { list.value.updatedAt = new Date().toISOString() },
+    () => {
+      if (ready.value) list.value.updatedAt = new Date().toISOString()
+    },
     { deep: true },
   )
+
+  async function save() {
+    if (!ready.value) return
+    saveState.value = 'saving'
+    try {
+      await useDb().lists.put(plainList(list.value))
+      saveState.value = 'saved'
+    }
+    catch (error) {
+      console.error('Could not save the list', error)
+      saveState.value = 'error'
+    }
+  }
+
+  const debouncedSave = useDebounceFn(save, 400)
+
+  watch(list, () => {
+    if (!ready.value) return
+    saveState.value = 'pending'
+    void debouncedSave()
+  }, { deep: true })
+
+  /** Write a pending change now (before leaving the page or opening another list). */
+  async function flush() {
+    if (saveState.value === 'pending') await save()
+  }
+
+  if (import.meta.client) {
+    useEventListener(window, 'pagehide', () => void flush())
+    useEventListener(document, 'visibilitychange', () => {
+      if (document.visibilityState === 'hidden') void flush()
+    })
+  }
+
+  async function open(id: string) {
+    await flush()
+    status.value = 'loading'
+    selectedItemId.value = null
+    try {
+      const stored = await useDb().lists.get(id)
+      if (!stored) {
+        status.value = 'missing'
+        return
+      }
+      const parsed = parseTierList(stored)
+      if (!parsed.ok) {
+        console.error('Stored list is invalid', parsed.error)
+        status.value = 'error'
+        return
+      }
+      list.value = parsed.list
+      loadedId.value = parsed.list.id
+      status.value = 'ready'
+      saveState.value = 'saved'
+      if (parsed.repaired.length) {
+        console.warn('Stored list repaired', parsed.repaired)
+        await save()
+      }
+    }
+    catch (error) {
+      console.error('Could not open the list', error)
+      status.value = 'error'
+    }
+  }
 
   function containerName(container: ops.ContainerId): string {
     if (container === null) return 'Unranked'
@@ -96,23 +173,9 @@ export const useTierlistStore = defineStore('tierlist', () => {
     selectedItemId.value = itemId
   }
 
-  /** Start a new, empty list. A list holds a single category (decision Q2). */
-  function reset(category: Category) {
-    list.value = ops.createTierList(category)
-    selectedItemId.value = null
-    announcement.value = `New ${CATEGORY_LABELS[category]} tierlist`
-  }
-
-  function loadSample() {
-    reset('novel')
-    list.value.title = 'Light novels (sample)'
-    for (const media of SAMPLE_NOVELS) ops.addMedia(list.value, media)
-    announcement.value = `Sample loaded: ${SAMPLE_NOVELS.length} items in Unranked`
-  }
-
   return {
-    list, selectedItemId, selectedItem, itemCount, announcement,
-    moveItem, setContainerItems, announceLocation, moveItemVertically, moveItemHorizontally, removeItem, addMedia,
-    addTier, removeTier, clearTier, moveTier, updateTier, select, reset, loadSample, itemTitle,
+    list, status, ready, saveState, selectedItemId, selectedItem, itemCount, announcement,
+    open, flush, moveItem, setContainerItems, announceLocation, moveItemVertically, moveItemHorizontally,
+    removeItem, addMedia, addTier, removeTier, clearTier, moveTier, updateTier, select, itemTitle,
   }
 })

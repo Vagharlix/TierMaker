@@ -12,6 +12,8 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'en' },
       title: 'TierMaker',
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+      meta: [{ name: 'description', content: 'Personal tierlists for anime, manga, manhwa and light novels. No account needed.' }],
     },
   },
 
@@ -27,8 +29,11 @@ export default defineNuxtConfig({
 
   routeRules: {
     '/': { prerender: true },
-    // The editor relies on IndexedDB and <canvas>: browser-only rendering.
-    '/editor': { ssr: false },
+    '/about': { prerender: true },
+    // Lists live in IndexedDB and are drawn on <canvas>: browser-only rendering.
+    '/lists': { ssr: false },
+    '/lists/**': { ssr: false },
+    '/editor': { redirect: '/lists' },
   },
 
   typescript: {

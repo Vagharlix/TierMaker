@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { COVER_RGB, dragWithMouse, itemIds, openSample, routeCovers, tier, unranked } from './helpers'
+import { COVER_RGB, dragWithMouse, itemIds, openSample, routeCovers, tier, toastTitle, unranked } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await routeCovers(page)
@@ -111,7 +111,7 @@ test('exports a PNG with the covers drawn on it', async ({ page }) => {
   const png = await readFile((await download.path())!)
   // 5 covers per line (minimum), medium covers, 6 tiers, scale 2 — see computeExportLayout.
   expect(pngSize(png)).toEqual({ width: (32 + 100 + 5 * 80) * 2, height: 795 * 2 })
-  await expect(page.getByText(/could not be loaded/)).toHaveCount(0)
+  await expect(toastTitle(page, /could not be loaded/)).toHaveCount(0)
 
   // Decode the exported image in the browser and read a pixel inside the first S cover.
   const pixel = await page.evaluate(async (base64) => {
@@ -140,5 +140,5 @@ test('draws a placeholder and warns when a cover cannot be loaded', async ({ pag
   ])
   const png = await readFile((await download.path())!)
   expect(pngSize(png).width).toBe((32 + 100 + 10 * 80) * 2)
-  await expect(page.getByText('1 cover could not be loaded', { exact: true })).toBeVisible()
+  await expect(toastTitle(page, '1 cover could not be loaded')).toBeVisible()
 })

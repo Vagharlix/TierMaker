@@ -22,13 +22,11 @@ const facts = computed(() => {
 
 <template>
   <section v-if="item && media" aria-label="Selected work" class="flex gap-4 rounded-md border border-default bg-elevated/50 p-3">
-    <img
-      :src="coverSrc(media.coverUrl)"
-      :crossorigin="isCanvasSafe(media.coverUrl) ? 'anonymous' : undefined"
-      alt=""
+    <CoverImage
+      :url="media.coverUrl"
       class="h-36 w-24 shrink-0 rounded-sm object-cover sm:h-44 sm:w-30"
       :style="{ backgroundColor: media.coverColor }"
-    >
+    />
     <div class="min-w-0 flex-1 space-y-2">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">

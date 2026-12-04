@@ -28,7 +28,8 @@ export function solidPng(width: number, height: number, [r, g, b]: [number, numb
 export const COVER_RGB: [number, number, number] = [200, 30, 90]
 
 /**
- * Serve every cover (direct CDNs and the /api/img proxy) from memory, with CORS headers.
+ * Serve every cover (direct CDNs and the /api/img proxy) from memory. Like the AniList CDN,
+ * the CORS header is only sent when the request carries an Origin (`crossorigin` images).
  * URLs containing one of `failing` answer 404 instead.
  */
 export async function routeCovers(page: Page, failing: string[] = []) {
@@ -39,10 +40,16 @@ export async function routeCovers(page: Page, failing: string[] = []) {
       await route.fulfill({ status: 404, body: '' })
       return
     }
+    const origin = await route.request().headerValue('origin')
     await route.fulfill({
       status: 200,
       body,
-      headers: { 'Content-Type': 'image/png', 'Access-Control-Allow-Origin': '*' },
+      headers: {
+        'Content-Type': 'image/png',
+        'Cache-Control': 'public, max-age=86400',
+        'Vary': 'Origin',
+        ...(origin ? { 'Access-Control-Allow-Origin': origin } : {}),
+      },
     })
   }
   for (const pattern of ['https://s4.anilist.co/**', 'https://images.ranobedb.org/**', 'https://cdn.mangaupdates.com/**', '**/api/img?**']) {
@@ -50,10 +57,17 @@ export async function routeCovers(page: Page, failing: string[] = []) {
   }
 }
 
+/** Create the sample list from the empty library and open it. */
 export async function openSample(page: Page) {
-  await page.goto('/editor')
-  await page.getByRole('button', { name: 'Load sample' }).click()
+  await page.goto('/lists')
+  await page.getByRole('button', { name: 'Try the sample' }).click()
+  await expect(page).toHaveURL(/\/lists\/[\w-]+$/)
   await expect(page.locator('#unranked-heading')).toContainText('(12)')
+}
+
+/** Wait until the autosave has written the latest change to IndexedDB. */
+export async function waitForSave(page: Page) {
+  await expect(page.getByTestId('save-state')).toHaveText('Saved')
 }
 
 export const tier = (page: Page, index: number) => page.locator('[data-tier-id]').nth(index).locator('[data-container]')
@@ -80,4 +94,12 @@ export async function dragWithMouse(page: Page, source: Locator, target: Locator
   }
   await page.waitForTimeout(120)
   await page.mouse.up()
+}
+
+/**
+ * A toast with this title. Reka also copies toast text into a hidden live region, so a plain
+ * getByText() can match twice.
+ */
+export function toastTitle(page: Page, text: string | RegExp) {
+  return page.locator('[data-slot="title"]').filter({ hasText: text })
 }
