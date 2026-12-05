@@ -1,8 +1,9 @@
 import { gzipSync } from 'node:zlib'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { addMedia, createTierList } from '../../app/utils/tierlistOps'
 import { parseMalExport, readMalFile } from '../../app/utils/import/malXml'
-import { normalizeStatus, planImport, scoreBands, type ImportEntry } from '../../app/utils/import/plan'
+import { normalizeStatus, otherCategoriesText, planImport, scoreBands, type ImportEntry } from '../../app/utils/import/plan'
+import { resolveMalEntries } from '../../app/utils/import/sources'
 import { media } from './fixtures'
 
 const MAL_ANIME = `<?xml version="1.0" encoding="UTF-8" ?>
@@ -50,6 +51,12 @@ describe('parseMalExport', () => {
     const xml = `<myanimelist><myinfo><user_export_type>2</user_export_type></myinfo>
       <manga><manga_mangadb_id>2</manga_mangadb_id><manga_title><![CDATA[Berserk]]></manga_title><my_score>9</my_score><my_status>Reading</my_status></manga></myanimelist>`
     expect(parseMalExport(xml)).toEqual({ kind: 'manga', entries: [{ malId: '2', title: 'Berserk', score: 9, status: 'current' }] })
+  })
+
+  it('keeps brackets that end a CDATA title', () => {
+    const xml = `<myanimelist><myinfo><user_export_type>1</user_export_type></myinfo>
+      <anime><series_animedb_id>52034</series_animedb_id><series_title><![CDATA[[Oshi no Ko]]]></series_title><my_score>6</my_score><my_status>Completed</my_status></anime></myanimelist>`
+    expect(parseMalExport(xml).entries[0]!.title).toBe('[Oshi no Ko]')
   })
 
   it('refuses other files', () => {
@@ -121,7 +128,33 @@ describe('planImport', () => {
       entry('4', 70, 'dropped'),
     ], { statuses: ['completed', 'dropped'], placement: 'unranked' })
     expect(plan.additions.map(addition => addition.media.ref.id)).toEqual(['4'])
-    expect(plan.counts).toMatchObject({ total: 5, otherCategory: 1, filteredOut: 1, alreadyInList: 2 })
+    expect(plan.counts).toMatchObject({ total: 5, otherCategory: 1, otherCategories: { manga: 1 }, filteredOut: 1, alreadyInList: 2 })
     expect(plan.counts.byStatus).toMatchObject({ completed: 1, planning: 1, dropped: 2 })
+  })
+
+  it('names the other categories, most common first', () => {
+    expect(otherCategoriesText({ novel: 1, manhwa: 21 })).toBe('Manhwa / Manhua / Webtoon (21), Light novel / Web novel (1)')
+    expect(otherCategoriesText({ manga: 0, anime: 2 })).toBe('Anime (2)')
+  })
+})
+
+describe('resolveMalEntries', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sets apart the works AniList lacks and those no tierlist holds', async () => {
+    const anime = (idMal: number, format: string) => ({
+      id: idMal + 1000, idMal, type: 'ANIME', format, countryOfOrigin: 'JP', title: { romaji: `Work ${idMal}` }, coverImage: {},
+    })
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ data: { Page: { media: [anime(1, 'TV'), anime(2, 'MUSIC')] } } })))
+    vi.stubGlobal('fetch', fetch)
+    const result = await resolveMalEntries('anime', [
+      { malId: '1', title: 'Show', score: 8, status: 'completed' },
+      { malId: '2', title: 'Clip', score: 7, status: 'completed' },
+      { malId: '3', title: 'Prologue', score: 0, status: null },
+    ], () => {})
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(result.entries.map(entry => [entry.media.ref.id, entry.score, entry.status])).toEqual([['1001', 80, 'completed']])
+    expect(result.uncovered).toEqual([{ title: 'Clip', reason: 'music', url: 'https://myanimelist.net/anime/2' }])
+    expect(result.missing.map(entry => entry.title)).toEqual(['Prologue'])
   })
 })

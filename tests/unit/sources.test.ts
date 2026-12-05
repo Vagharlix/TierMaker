@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { muDescription, muToResult, type MuSearchResponse } from '../../server/utils/mangaupdates'
 import { rdToDetails, rdToResult, type RdSeries } from '../../server/utils/ranobedb'
-import { aniListToResult, buildSearchQuery, categoryOf, interleave, retryDelay, type AniListMedia } from '../../app/utils/search/anilist'
+import { aniListToResult, buildSearchQuery, categoryOf, interleave, retryDelay, uncoveredReason, type AniListMedia } from '../../app/utils/search/anilist'
 import fixtures from './sourceFixtures.json'
 
 const muSearch = fixtures.muSearch as MuSearchResponse
@@ -89,6 +89,12 @@ describe('AniList', () => {
     expect(categoryOf({ ...media, format: 'NOVEL', countryOfOrigin: 'KR' })).toBe('novel')
     expect(categoryOf({ ...media, type: 'ANIME', format: 'ONA', countryOfOrigin: 'CN' })).toBe('anime')
     expect(categoryOf({ ...media, type: 'ANIME', format: 'MUSIC' })).toBeNull()
+  })
+
+  it('says why an entry fits no category', () => {
+    expect(uncoveredReason(media)).toBeNull()
+    expect(uncoveredReason({ ...media, type: 'ANIME', format: 'MUSIC' })).toBe('music')
+    expect(uncoveredReason({ ...media, countryOfOrigin: 'US' })).toBe('region')
   })
 
   it('asks for the three manhwa countries in one request', () => {

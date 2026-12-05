@@ -65,7 +65,10 @@ test('imports a public AniList list into Unranked, then by score', async ({ page
   await dialog.getByLabel('AniList username').fill('tester')
   await dialog.getByRole('button', { name: 'Read the list' }).click()
   const review = dialog.getByTestId('import-review')
-  await expect(review).toContainText('Found 4 works in tester’s AniList list.')
+  await expect(review).toContainText('Found 5 works in tester’s AniList list.')
+  // Named rather than dropped silently, with a link to the work.
+  await expect(review).toContainText('1 is a music video, which tierlists leave out: Music Video')
+  await expect(review.getByRole('link', { name: 'Music Video' })).toHaveAttribute('href', 'https://anilist.co/anime/5')
   // Planning is left out by default.
   await expect(review.getByRole('checkbox', { name: 'Plan to watch (1)' })).not.toBeChecked()
   await dialog.getByRole('button', { name: 'Add 3 works' }).click()
@@ -102,6 +105,7 @@ test('imports a MyAnimeList export by score through AniList', async ({ page }) =
   const review = dialog.getByTestId('import-review')
   await expect(review).toContainText('Found 2 works in your MyAnimeList export.')
   await expect(review).toContainText('1 could not be found on AniList: Unknown on AniList')
+  await expect(review.getByRole('link', { name: 'Unknown on AniList' })).toHaveAttribute('href', 'https://myanimelist.net/anime/999')
   await review.getByText('In tiers, by score').click()
   await expect(review.getByRole('row', { name: 'S 10 1', exact: true })).toBeVisible()
   await expect(review.getByRole('row', { name: 'A 9 0', exact: true })).toBeVisible()
