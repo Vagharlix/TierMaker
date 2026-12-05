@@ -54,7 +54,7 @@ E2E_LIVE=1 pnpm test:e2e -g "real image CDNs"   # against the real cover CDNs
 pnpm exec playwright test -g "import"           # a single test
 ```
 
-GitHub Actions runs `checks` (lint, typecheck, unit tests, build, Docker image) and `e2e` on every pull request and push to `main`.
+GitHub Actions runs `checks` (lint, typecheck, unit tests, build, Docker image) and `e2e` on every pull request and push to `dev`. Pull requests target `dev`.
 
 ## Docker
 
@@ -66,9 +66,11 @@ docker compose up -d --build  # builds the image locally, http://localhost:3000
 
 1. Bump `version` in `package.json`.
 2. Write the notes of the new version in `.github/release-notes.md` (sections `### Added`, `### Changed`, `### Fixed`, one line per change).
-3. Merge into `main`. The *Release* workflow sees the notes change, builds the image for `linux/amd64` and `linux/arm64`, pushes it to `ghcr.io/vagharlix/tiermaker` (`X.Y.Z`, `X.Y`, `latest`) and publishes a GitHub Release tagged `vX.Y.Z`, with [`release-install.md`](../.github/release-install.md) at the bottom. A version that is already released is skipped.
+3. Merge into `dev`. The *Release* workflow sees the notes change, builds the image for `linux/amd64` and `linux/arm64`, pushes it to `ghcr.io/vagharlix/tiermaker` (`X.Y.Z`, `X.Y`, `latest`) and publishes a GitHub Release tagged `vX.Y.Z`, with [`release-install.md`](../.github/release-install.md) at the bottom. A version that is already released is skipped.
 
 A pushed `v*` tag, or a manual run from the Actions tab, publishes a release the same way (a `-beta.N` version is a pre-release, without the `latest` tag).
+
+The image must be public for `docker pull` to work without signing in: after the very first release, check the package's visibility in its settings on GitHub (*Packages → tiermaker → Package settings*).
 
 ## README screenshots
 

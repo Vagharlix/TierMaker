@@ -14,7 +14,7 @@
   <a href="#host-it-in-30-seconds"><img alt="Docker image for amd64 and arm64" src="https://img.shields.io/badge/docker-amd64%20%C2%B7%20arm64-222637"></a>
   <a href="#four-categories"><img alt="4 categories" src="https://img.shields.io/badge/categories-4-8b5cf6"></a>
   <a href="#your-lists-stay-with-you"><img alt="No account" src="https://img.shields.io/badge/account-none-222637"></a>
-  <a href="https://github.com/Vagharlix/TierMaker/actions/workflows/checks.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/Vagharlix/TierMaker/checks.yml?branch=main&label=build"></a>
+  <a href="https://github.com/Vagharlix/TierMaker/actions/workflows/checks.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/Vagharlix/TierMaker/checks.yml?branch=dev&label=build"></a>
 </p>
 
 <p align="center">

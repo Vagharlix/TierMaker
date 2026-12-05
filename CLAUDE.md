@@ -10,7 +10,7 @@
 ## 0. Orientation express
 
 - **Stack** : Nuxt 4 (Vue 3.5, TypeScript strict) + Nuxt UI 4 (Reka UI, Tailwind 4) + Pinia + VueUse, rendu par Nitro (`node-server`). Glisser-déposer : vue-draggable-plus (SortableJS). Tests : Vitest (unitaires) et Playwright (Chromium, bureau + mobile émulé).
-- **Dépôt** : `Vagharlix/TierMaker`, branche par défaut `main`. Commits conventionnels (`feat:`, `fix:`, `ci:`, `docs:`, `test:`, `refactor:`, `chore:`). Claude travaille sur des branches `claude/*`, committe et pousse lui-même, ouvre une PR (brouillon) ; **Félix relit et merge**. Jamais de push direct sur `main` (ni sur `dev` si elle est créée).
+- **Dépôt** : `Vagharlix/TierMaker`, branche d'intégration **`dev`** (créée le 5 déc. 2026 depuis `main`, comme pour CardManager). Commits conventionnels (`feat:`, `fix:`, `ci:`, `docs:`, `test:`, `refactor:`, `chore:`). Claude travaille sur des branches `claude/*`, committe et pousse lui-même, ouvre une PR (brouillon) **vers `dev`** ; **Félix relit et merge**. Jamais de push direct sur `dev` ni sur `main`.
 - **Langue** : répondre à Félix **en français**. **L'interface est en anglais uniquement** (décision Q10) : tout texte visible s'écrit en anglais. Commentaires de code en anglais ; ce fichier et les workflows sont commentés en français.
 - **Décisions produit** (rapport validé, Q1–Q16) : une tierlist = **une seule catégorie** ; manhua dans « manhwa / webtoon » (les donghua restent en anime) ; doujinshi et OEL ignorés ; **aucun doublon** dans les résultats ni dans une liste, même venant de deux sources ; résumés en anglais ; contenu adulte affiché ; **aucun compte** : les listes restent dans le navigateur ; import par **pseudo** AniList (listes publiques, pas d'OAuth) et par **fichier XML** MyAnimeList ; à l'import, le choix est proposé, **réserve par défaut** ; gratuit, pas de pub.
 - **Sources** : AniList GraphQL (appelé depuis le navigateur, CORS ouvert, ~30 req/min en mode dégradé) ; MangaUpdates v1 et RanobeDB v0 via nos routes serveur (pas de CORS ; RanobeDB non commercial, ODbL, ≤ 60 req/min ; MangaUpdates demande un crédit). Rejetées : NovelUpdates (Cloudflare), WLNUpdates (HTTP 500), Novel-Index, Anime-Planet, MangaDex, Jikan.
@@ -142,7 +142,7 @@ Pièges connus :
 
 **Fait (phase 1)** : persistance IndexedDB (Dexie) avec sauvegarde auto, bibliothèque de listes, export / import JSON avec validation et réparation, page About ; recherche AniList + RanobeDB + MangaUpdates sans doublon (ids croisés puis titres normalisés + année ±3), aperçu avec résumé, ajout par bouton, clavier ou glisser ; import AniList par pseudo et MAL par XML (Unranked par défaut, ou par score) ; export CSV ; README au format des autres projets, `docs/deployment.md` (Caddy), `docs/development.md`.
 
-**Avant la première release** : écrire `.github/release-notes.md` + version `0.1.0` (le merge publie l'image `ghcr.io/vagharlix/tiermaker`, que le README et `deploy/` utilisent déjà) ; si les captures changent, relancer `scripts/readme-screens.mjs`.
+**Release 0.1.0** : notes écrites dans la PR n° 1 (vers `dev`) ; son merge publie `v0.1.0` et l'image `ghcr.io/vagharlix/tiermaker`, que le README et `deploy/` utilisent déjà. Après la première publication, vérifier que le paquet GHCR est **public** (`docker pull` sans connexion) ; sinon le passer en public dans les réglages du paquet. Si les captures changent, relancer `scripts/readme-screens.mjs`.
 
 **Phase 2** : ajout manuel d'un élément, lien de partage, import Kitsu / MangaUpdates, nouvel essai WLNUpdates, import MAL par pseudo (optionnel).
 
@@ -150,4 +150,4 @@ Pièges connus :
 
 ## 5. Release
 
-Monter `version` dans `package.json`, écrire `.github/release-notes.md` (sections `### Added` / `### Changed` / `### Fixed`, en anglais) dans la même PR : au merge, `release.yml` publie `vX.Y.Z` (image GHCR + release GitHub). Sinon : pousser un tag `vX.Y.Z`, ou « Run workflow » dans l'onglet Actions. Un suffixe `-beta.N` donne une pré-release sans l'étiquette `latest`.
+Monter `version` dans `package.json`, réécrire `.github/release-notes.md` (sections `### Added` / `### Changed` / `### Fixed`, en anglais, seulement la nouvelle version) dans la même PR : au merge dans `dev`, `release.yml` publie `vX.Y.Z` (image GHCR + release GitHub ; rien si le tag existe déjà). Sinon : pousser un tag `vX.Y.Z`, ou « Run workflow » dans l'onglet Actions. Un suffixe `-beta.N` donne une pré-release sans l'étiquette `latest`.
