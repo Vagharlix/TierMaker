@@ -143,7 +143,7 @@ Pièges connus :
 
 **Fait (phase 1)** : persistance IndexedDB (Dexie) avec sauvegarde auto, bibliothèque de listes, export / import JSON avec validation et réparation, page About ; recherche AniList + RanobeDB + MangaUpdates sans doublon (ids croisés puis titres normalisés + année ±3), aperçu avec résumé, ajout par bouton, clavier ou glisser ; import AniList par pseudo et MAL par XML (Unranked par défaut, ou par score) ; export CSV ; README au format des autres projets, `docs/deployment.md` (Caddy), `docs/development.md`.
 
-**Release 0.1.0** : PR n° 1 (vers `dev`) ; son merge publie `v0.1.0` et l'image `ghcr.io/vagharlix/tiermaker`, que le README et `deploy/` utilisent déjà. Après la première publication, vérifier que le paquet GHCR est **public** (`docker pull` sans connexion) ; sinon le passer en public dans les réglages du paquet. Si les captures changent, relancer `scripts/readme-screens.mjs`.
+**Version publiée : 0.1.0** (5 déc. 2026, PR n° 1) : release GitHub `v0.1.0` et image `ghcr.io/vagharlix/tiermaker` (`0.1.0`, `0.1`, `latest` ; amd64 + arm64), **publique** (`docker pull` sans connexion vérifié). Si les captures changent, relancer `scripts/readme-screens.mjs`.
 
 **Phase 2** : ajout manuel d'un élément, lien de partage, import Kitsu / MangaUpdates, nouvel essai WLNUpdates, import MAL par pseudo (optionnel).
 
