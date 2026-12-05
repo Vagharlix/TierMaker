@@ -1,0 +1,144 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test } from '@playwright/test'
+import { COVER_RGB, dragWithMouse, itemIds, openSample, routeCovers, tier, toastTitle, unranked } from './helpers'
+
+test.beforeEach(async ({ page }) => {
+  await routeCovers(page)
+})
+
+test('drags covers from Unranked into tiers and reorders them', async ({ page }) => {
+  await openSample(page)
+  const [first, second] = await itemIds(unranked(page))
+
+  await dragWithMouse(page, page.locator(`[data-item-id="${first}"]`), tier(page, 0))
+  await expect.poll(() => itemIds(tier(page, 0))).toEqual([first])
+  await expect(page.locator('#unranked-heading')).toContainText('(11)')
+  await expect(page.locator('[data-item-id]')).toHaveCount(12)
+
+  // Drop the second cover before the first one (left edge of the tier).
+  await dragWithMouse(page, page.locator(`[data-item-id="${second}"]`), page.locator(`[data-item-id="${first}"]`), { x: 5, y: 50 })
+  await expect.poll(() => itemIds(tier(page, 0))).toEqual([second, first])
+  await expect(page.locator('[data-item-id]')).toHaveCount(12)
+})
+
+test('moves covers with the keyboard and keeps the focus on them', async ({ page }) => {
+  await openSample(page)
+  const [a, b] = await itemIds(unranked(page))
+  const item = page.locator(`[data-item-id="${a}"]`)
+
+  await item.focus()
+  await page.keyboard.press('2')
+  await expect.poll(() => itemIds(tier(page, 1))).toEqual([a])
+  await expect(item).toBeFocused()
+  await expect(page.locator('[aria-live="polite"]')).toContainText('tier A, position 1')
+
+  await page.keyboard.press('Alt+ArrowUp')
+  await expect.poll(() => itemIds(tier(page, 0))).toEqual([a])
+  await expect(item).toBeFocused()
+
+  await page.locator(`[data-item-id="${b}"]`).focus()
+  await page.keyboard.press('1')
+  await page.keyboard.press('Alt+ArrowLeft')
+  await expect.poll(() => itemIds(tier(page, 0))).toEqual([b, a])
+
+  await page.keyboard.press('0')
+  await expect.poll(() => itemIds(unranked(page)).then(ids => ids.at(-1))).toBe(b)
+
+  await page.keyboard.press('Delete')
+  await expect(page.locator(`[data-item-id="${b}"]`)).toHaveCount(0)
+  await expect(page.locator('#unranked-heading')).toContainText('(10)')
+})
+
+test('moves a cover from the context menu and the details panel', async ({ page }) => {
+  await openSample(page)
+  const [a] = await itemIds(unranked(page))
+  const item = page.locator(`[data-item-id="${a}"]`)
+
+  await item.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Move to' }).hover()
+  await page.getByRole('menuitem', { name: /^C\s*4$/ }).click()
+  await expect.poll(() => itemIds(tier(page, 3))).toEqual([a])
+
+  await item.click()
+  const details = page.getByRole('region', { name: 'Selected work' })
+  await expect(details.getByRole('heading')).toHaveText('Classroom of the Elite')
+  await expect(details.getByRole('link', { name: /View on AniList/ })).toHaveAttribute('href', 'https://anilist.co/manga/94970')
+  await details.getByRole('button', { name: 'F', exact: true }).click()
+  await expect.poll(() => itemIds(tier(page, 5))).toEqual([a])
+})
+
+test('edits, adds and deletes tiers', async ({ page }) => {
+  await openSample(page)
+  const [a] = await itemIds(unranked(page))
+  await page.locator(`[data-item-id="${a}"]`).focus()
+  await page.keyboard.press('2')
+
+  await page.getByRole('button', { name: 'Edit tier A' }).click()
+  await page.getByRole('textbox', { name: 'Label' }).fill('Great')
+  await page.getByRole('button', { name: 'Colour #7f7fff' }).click()
+  await page.keyboard.press('Escape')
+  const label = page.getByRole('button', { name: 'Edit tier Great' })
+  await expect(label).toHaveCSS('background-color', 'rgb(127, 127, 255)')
+
+  await label.click()
+  await page.getByRole('button', { name: 'Delete tier' }).click()
+  await expect(page.locator('[data-tier-id]')).toHaveCount(5)
+  await expect.poll(() => itemIds(unranked(page)).then(ids => ids.at(-1))).toBe(a)
+
+  await page.getByRole('button', { name: 'Add tier' }).click()
+  await expect(page.locator('[data-tier-id]')).toHaveCount(6)
+  await expect(page.getByRole('button', { name: 'Edit tier New' })).toBeVisible()
+})
+
+function pngSize(png: Buffer) {
+  expect(png.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
+}
+
+test('exports a PNG with the covers drawn on it', async ({ page }) => {
+  await openSample(page)
+  const ids = await itemIds(unranked(page))
+  for (const [index, key] of ['1', '1', '1', '2'].entries()) {
+    await page.locator(`[data-item-id="${ids[index]}"]`).focus()
+    await page.keyboard.press(key)
+  }
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export PNG' }).click(),
+  ])
+  expect(download.suggestedFilename()).toBe('light-novels-sample.png')
+  const png = await readFile((await download.path())!)
+  // 5 covers per line (minimum), medium covers, 6 tiers, scale 2 — see computeExportLayout.
+  expect(pngSize(png)).toEqual({ width: (32 + 100 + 5 * 80) * 2, height: 795 * 2 })
+  await expect(toastTitle(page, /could not be loaded/)).toHaveCount(0)
+
+  // Decode the exported image in the browser and read a pixel inside the first S cover.
+  const pixel = await page.evaluate(async (base64) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${base64}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(image, 0, 0)
+    return Array.from(ctx.getImageData((16 + 100 + 40) * 2, (60 + 30) * 2, 1, 1).data.slice(0, 3))
+  }, png.toString('base64'))
+  expect(pixel).toEqual(COVER_RGB)
+})
+
+test('draws a placeholder and warns when a cover cannot be loaded', async ({ page }) => {
+  await page.unrouteAll()
+  await routeCovers(page, ['i409427.png'])
+  await openSample(page)
+
+  await page.getByRole('switch', { name: 'Include unranked' }).click()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export PNG' }).click(),
+  ])
+  const png = await readFile((await download.path())!)
+  expect(pngSize(png).width).toBe((32 + 100 + 10 * 80) * 2)
+  await expect(toastTitle(page, '1 cover could not be loaded')).toBeVisible()
+})

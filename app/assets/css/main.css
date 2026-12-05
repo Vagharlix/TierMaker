@@ -1,0 +1,18 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+@import "@fontsource-variable/inter";
+
+@theme static {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Placeholder left in the list while an item is dragged. */
+.tier-ghost {
+  opacity: 0.35;
+}
+
+/* Clone that follows the pointer during a drag. */
+.tier-dragging {
+  opacity: 0.9 !important;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}

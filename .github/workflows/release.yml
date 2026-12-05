@@ -1,0 +1,172 @@
+name: Release
+
+# Versions publiées comme pour CardManager, CardStudio et Mango : une release GitHub
+# par version (tag vX.Y.Z) avec des notes, et ici l'image Docker de l'appli sur
+# ghcr.io/vagharlix/tiermaker (amd64 + arm64), étiquetée X.Y.Z, X.Y et latest.
+# Une release part :
+#  - quand un push sur main ou dev modifie .github/release-notes.md : la version est
+#    celle de package.json (« v » + version) ; rien ne se passe si elle est déjà
+#    publiée (penser à monter la version avec les notes) ;
+#  - quand un tag vX.Y.Z est poussé ;
+#  - depuis l'onglet Actions (« Run workflow ») avec un tag (ex. v0.2.1, ou
+#    v0.3.0-beta.1 → pré-release, sans l'étiquette latest) ; sans tag, l'image est
+#    seulement construite.
+# Sur une PR qui touche ce workflow ou le Dockerfile : tout est construit, rien
+# n'est publié.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Tag à publier (ex. v0.2.1 ; « -beta.1 » = pré-release). Vide = construire seulement
+        type: string
+        default: ''
+  push:
+    tags: ['v*']
+    branches: [main, dev]
+    paths:
+      - .github/release-notes.md
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - Dockerfile
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      skip: ${{ steps.plan.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_RELEASE: ${{ inputs.release }}
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          TAG=""
+          PUBLISH=false
+          SKIP=false
+          if [ "$EVENT" = workflow_dispatch ]; then
+            TAG="$INPUT_RELEASE"
+          elif [ "$EVENT" = push ] && [ "$REF_TYPE" = tag ]; then
+            TAG="$REF_NAME"
+          elif [ "$EVENT" = push ]; then
+            TAG="v$PKG_VERSION"
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+              echo "$TAG est déjà publiée : rien à faire (monter la version dans package.json)."
+              TAG=""
+              SKIP=true
+            fi
+          fi
+          if [ -n "$TAG" ]; then
+            if ! echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+              echo "::error::Tag invalide « $TAG » : attendu vX.Y.Z ou vX.Y.Z-beta.N"
+              exit 1
+            fi
+            PUBLISH=true
+            VERSION="${TAG#v}"
+          else
+            VERSION="$PKG_VERSION"
+          fi
+          case "$TAG" in *-*) PRE=true ;; *) PRE=false ;; esac
+          {
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+            echo "publish=$PUBLISH"
+            echo "prerelease=$PRE"
+            echo "skip=$SKIP"
+          } >> "$GITHUB_OUTPUT"
+          echo "Tag : ${TAG:-aucun (construction seule)} · version $VERSION · publication $PUBLISH"
+
+  image:
+    name: Docker image
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      # GHCR veut un nom d'image en minuscules.
+      - name: Image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      # Seule l'étape d'exécution (mkdir / chown) tourne en arm64 émulé : le build
+      # Nuxt se fait une fois sur la plateforme du runner (cf. Dockerfile).
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        if: needs.plan.outputs.publish == 'true' && github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}},value=${{ needs.plan.outputs.tag }},enable=${{ needs.plan.outputs.publish == 'true' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.plan.outputs.tag }},enable=${{ needs.plan.outputs.publish == 'true' && needs.plan.outputs.prerelease != 'true' }}
+            type=raw,value=latest,enable=${{ needs.plan.outputs.publish == 'true' && needs.plan.outputs.prerelease != 'true' }}
+            type=sha,enable=${{ needs.plan.outputs.publish != 'true' }}
+          labels: |
+            org.opencontainers.image.title=TierMaker
+            org.opencontainers.image.version=${{ needs.plan.outputs.version }}
+
+      - name: Build (and push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ needs.plan.outputs.publish == 'true' && github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Une seule publication, une fois l'image poussée.
+  release:
+    name: Publish release
+    needs: [plan, image]
+    if: needs.plan.outputs.publish == 'true' && github.event_name != 'pull_request' && needs.image.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Release notes
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          {
+            if [ -f .github/release-notes.md ]; then cat .github/release-notes.md; echo; echo '---'; echo; fi
+            sed "s/{{VERSION}}/$VERSION/g" .github/release-install.md
+          } > notes.md
+          cat notes.md
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.plan.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: TierMaker ${{ needs.plan.outputs.tag }}
+          prerelease: ${{ needs.plan.outputs.prerelease == 'true' }}
+          body_path: notes.md

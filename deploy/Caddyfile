@@ -1,0 +1,12 @@
+# Replace with your domain. Caddy obtains and renews the certificate by itself.
+tierlists.example.com {
+	encode zstd gzip
+
+	header {
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Content-Type-Options nosniff
+		-Server
+	}
+
+	reverse_proxy tiermaker:3000
+}

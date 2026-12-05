@@ -1,0 +1,30 @@
+# TierMaker behind Caddy, with HTTPS certificates obtained automatically.
+# 1. Point a DNS record (e.g. tierlists.example.com) at this server, ports 80 and 443 open.
+# 2. Put that name in the Caddyfile next to this file.
+# 3. docker compose up -d
+services:
+  tiermaker:
+    image: ghcr.io/vagharlix/tiermaker:latest
+    restart: unless-stopped
+    volumes:
+      # Cover image cache (30 days). Lists are not stored on the server.
+      - img-cache:/app/.data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - tiermaker
+
+volumes:
+  img-cache:
+  caddy-data:
+  caddy-config:

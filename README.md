@@ -1,1 +1,183 @@
-# TierMaker
+<p align="center">
+  <img src="public/favicon.svg" width="128" alt="TierMaker logo: coloured tier bars on a violet tile">
+</p>
+
+<h1 align="center">TierMaker</h1>
+
+<p align="center">
+  <b>Rank the anime, manga, manhwa and light novels you have read and watched, in tierlists of your own.</b><br>
+  Search three databases at once, drag covers into tiers, import your AniList or MyAnimeList list, and export a picture to share. No account needed.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Vagharlix/TierMaker/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/Vagharlix/TierMaker?label=version&color=8b5cf6"></a>
+  <a href="#host-it-in-30-seconds"><img alt="Docker image for amd64 and arm64" src="https://img.shields.io/badge/docker-amd64%20%C2%B7%20arm64-222637"></a>
+  <a href="#four-categories"><img alt="4 categories" src="https://img.shields.io/badge/categories-4-8b5cf6"></a>
+  <a href="#your-lists-stay-with-you"><img alt="No account" src="https://img.shields.io/badge/account-none-222637"></a>
+  <a href="https://github.com/Vagharlix/TierMaker/actions/workflows/checks.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/Vagharlix/TierMaker/checks.yml?branch=dev&label=build"></a>
+</p>
+
+<p align="center">
+  <a href="#host-it-in-30-seconds">Host</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#first-steps">First steps</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="https://github.com/Vagharlix/TierMaker/issues">Report a bug</a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/hero.jpg" width="900" alt="An anime tierlist from S to F filled with covers, under the summary of Fullmetal Alchemist: Brotherhood">
+</p>
+
+## Host it in 30 seconds
+
+TierMaker is a website you run yourself, from one Docker image (`linux/amd64` and `linux/arm64`, so a Raspberry Pi works too):
+
+```bash
+docker run -d --name tiermaker -p 3000:3000 -v tiermaker-data:/app/.data --restart unless-stopped ghcr.io/vagharlix/tiermaker:latest
+```
+
+Then open http://localhost:3000. To update, pull the new image and recreate the container: the lists live in each visitor's browser, the volume only keeps a cache of cover images.
+
+To put it online with HTTPS behind Caddy, see [Deployment](docs/deployment.md).
+
+## Features
+
+### Four categories
+
+One tierlist ranks one kind of work:
+
+- **Anime**: series, films, OVAs and ONAs, Chinese donghua included.
+- **Manga**: Japanese comics.
+- **Manhwa / Manhua / Webtoon**: Korean, Chinese and Taiwanese comics.
+- **Light novel / Web novel**: Japanese light novels, Chinese and Korean web novels.
+
+Make as many lists as you want, rename them, duplicate them, and pick the tiers: labels, colours, order, as many as you need.
+
+### Search three databases, without duplicates
+
+<p align="center">
+  <img src="docs/assets/search.jpg" width="900" alt="A search for The Apothecary Diaries: one result, found on AniList, RanobeDB and MangaUpdates, with its summary">
+</p>
+
+Type a title and results come from **AniList**, and for novels also from **RanobeDB** and **MangaUpdates**. A work found in several places shows up once, with links to each of them. Select a result to read its summary, genres and status before adding it, or drag its cover straight into a tier. Works already in your list are marked and cannot be added twice.
+
+### Drag, tap or type
+
+Drag covers with the mouse, a finger or a stylus. Everything also works with the keyboard: <kbd>/</kbd> goes to the search box, <kbd>1</kbd>–<kbd>9</kbd> send the focused cover to that tier, <kbd>0</kbd> back to *Unranked*, <kbd>Alt</kbd> + arrows move it around. A right-click opens a menu with the same actions.
+
+### Import your AniList or MyAnimeList list
+
+<p align="center">
+  <img src="docs/assets/import.jpg" width="420" alt="The import window: 24 works found in a MyAnimeList export, placed in tiers by score">
+</p>
+
+Type your AniList username (public lists, no sign-in) or choose the export file of your MyAnimeList list. Pick the statuses to include, then put everything in *Unranked* to rank it yourself, or let your scores place the works in the tiers.
+
+### Export a picture, a file or a spreadsheet
+
+<p align="center">
+  <img src="docs/assets/export.jpg" width="450" alt="The exported picture of an anime tierlist, with the data sources credited at the bottom">
+</p>
+
+- **PNG picture** to share, with or without the *Unranked* row.
+- **.json file** to keep a copy, move the list to another browser or edit it later.
+- **.csv spreadsheet** with tiers, ranks, titles and ids.
+
+### Your lists stay with you
+
+No account, no cookies, no ads, no tracking. Lists are saved in your browser as you go, and never sent to the server. The site only relays what browsers cannot fetch themselves: MangaUpdates and RanobeDB searches, summaries and covers.
+
+### On phones too
+
+<p align="center">
+  <img src="docs/assets/phone-editor.jpg" width="250" alt="An anime tierlist on a phone, in the dark theme">
+  <img src="docs/assets/phone-search.jpg" width="250" alt="A search for Frieren on a phone, with the summary of the selected result">
+</p>
+
+Press and hold a cover to drag it, swipe to scroll. Light and dark themes.
+
+## First steps
+
+1. **Open *My tierlists*** and create a list, or try the sample to see how it works.
+2. **Search** for a work above the tiers and drag its cover into a tier, or select it and choose a tier.
+3. **Import** your AniList or MyAnimeList list with *Import list*, if you keep one.
+4. **Arrange** the tiers: click a tier's label to rename it, change its colour, add or remove tiers.
+5. **Export** the picture with *Export PNG*, and the .json file from the menu next to it to keep a copy.
+
+<p align="center">
+  <img src="docs/assets/library.jpg" width="900" alt="The list of tierlists: light novels and anime">
+</p>
+
+## FAQ
+
+<details>
+<summary><b>Where are my lists, and how do I move them to another device?</b></summary>
+
+In the browser you made them in (IndexedDB). Clearing the site's data deletes them. To keep a copy or use them elsewhere, export each list as a .json file (*Export PNG* menu, or the list's menu in *My tierlists*) and open it with *Import file* on the other device.
+</details>
+
+<details>
+<summary><b>My AniList list cannot be imported</b></summary>
+
+Only public lists can be read: the import does not sign in to AniList. Check the username, and that your list is not set to private in AniList's settings.
+</details>
+
+<details>
+<summary><b>How do I get my MyAnimeList export file?</b></summary>
+
+On MyAnimeList, open [Export lists](https://myanimelist.net/panel.php?go=export), export your anime or manga list, and choose the downloaded `.xml.gz` file in TierMaker (no need to extract it). The works are then found on AniList, which knows most of them.
+</details>
+
+<details>
+<summary><b>How does placing by score work?</b></summary>
+
+Your lowest and highest scores are split evenly between the tiers. With MyAnimeList scores from 5 to 10 and six tiers, a 10 goes to S, a 9 to A, and so on down to F. Works without a score go to *Unranked*. The import window shows the ranges before anything is added.
+</details>
+
+<details>
+<summary><b>A work is missing from the search</b></summary>
+
+Search by another title: English, romaji or the original one. Anime, manga and manhwa come from AniList; light and web novels also from RanobeDB and MangaUpdates. Doujinshi and comics from outside Asia are not covered.
+</details>
+
+<details>
+<summary><b>A cover is a coloured box with a title in the picture</b></summary>
+
+Its image could not be loaded when the picture was made (the source was down, or the image no longer exists). The export tells you how many were missing; try again later.
+</details>
+
+<details>
+<summary><b>Can I host it without a domain or HTTPS?</b></summary>
+
+Yes, it works over plain HTTP on a local network. Browsers may evict the saved lists more easily on a site without HTTPS, so export the ones you care about.
+</details>
+
+## Report a bug or suggest an idea
+
+Open an [issue](https://github.com/Vagharlix/TierMaker/issues) with a screenshot, your browser, and the version of the image you run.
+
+## Documentation
+
+- [Deployment](docs/deployment.md): Docker, Docker Compose, HTTPS with Caddy, updates.
+- [Development](docs/development.md): project layout, run and test, releases, README screenshots.
+
+## Built with AI
+
+TierMaker was created with the help of AI.
+
+I reviewed every plan and set the direction for how the website works.
+
+The logo was made with code. If you are an artist and want to contribute to open source, feel free to make a real one.
+
+## Credits
+
+- Anime, manga, manhwa and novel data and covers: **[AniList](https://anilist.co)**.
+- Light novel data and covers: **[RanobeDB](https://ranobedb.org)**, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), for non-commercial use.
+- Novel data and covers: **[MangaUpdates](https://www.mangaupdates.com)**.
+- List imports: **[MyAnimeList](https://myanimelist.net)** export files.
+- Built with **[Nuxt](https://nuxt.com)**, **[Nuxt UI](https://ui.nuxt.com)**, **[SortableJS](https://sortablejs.github.io/Sortable/)** and **[Dexie](https://dexie.org)**.
+
+---
+
+<sub>For personal use. TierMaker is an unofficial fan project, not affiliated with, sponsored or endorsed by AniList, MyAnimeList, MangaUpdates or RanobeDB. Covers, titles and summaries belong to their owners and are shown as provided by these sources. "TierMaker" is a working name.</sub>
