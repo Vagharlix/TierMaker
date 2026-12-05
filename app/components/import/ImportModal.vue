@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { MalEntry } from '~/utils/import/malXml'
 import { parseMalExport, readMalFile } from '~/utils/import/malXml'
-import { IMPORT_STATUSES, planImport, type ImportEntry, type ImportStatus, type Placement } from '~/utils/import/plan'
-import { aniListTypeOf, fetchAniListEntries, importErrorMessage, resolveMalEntries, type ImportProgress } from '~/utils/import/sources'
+import { IMPORT_STATUSES, otherCategoriesText, planImport, type ImportEntry, type ImportStatus, type Placement } from '~/utils/import/plan'
+import { aniListTypeOf, fetchAniListEntries, importErrorMessage, resolveMalEntries, type ImportProgress, type UncoveredWork } from '~/utils/import/sources'
+import { sourceUrl } from '~/utils/providers'
 import { CATEGORY_LABELS } from '~/utils/tierPresets'
 
 const open = defineModel<boolean>('open', { required: true })
@@ -18,6 +19,7 @@ const progress = ref<ImportProgress>({ done: 0 })
 const error = ref<string | null>(null)
 const entries = shallowRef<ImportEntry[]>([])
 const missing = shallowRef<MalEntry[]>([])
+const uncovered = shallowRef<UncoveredWork[]>([])
 const origin = ref('')
 let controller: AbortController | undefined
 
@@ -37,6 +39,21 @@ const plan = computed(() => planImport(store.list, entries.value, { statuses: st
 const statusItems = computed(() => IMPORT_STATUSES
   .filter(status => plan.value.counts.byStatus[status] > 0)
   .map(status => ({ value: status, label: `${STATUS_LABELS.value[status]} (${plan.value.counts.byStatus[status]})` })))
+const foundCount = computed(() => plan.value.counts.total + uncovered.value.length)
+const missingWorks = computed(() => missing.value.map(entry => ({
+  title: entry.title,
+  url: sourceUrl({ provider: 'mal', id: entry.malId }, isAnime.value ? 'anime' : 'manga'),
+})))
+const musicVideos = computed(() => uncovered.value.filter(work => work.reason === 'music'))
+const foreignComics = computed(() => uncovered.value.filter(work => work.reason === 'region'))
+const otherCategoriesLine = computed(() => {
+  const count = plan.value.counts.otherCategory
+  const one = count === 1
+  const several = Object.keys(plan.value.counts.otherCategories).length > 1
+  return `${count} ${one ? 'belongs' : 'belong'} to ${several ? 'other categories' : 'another category'} and ${one ? 'is' : 'are'} left out: `
+    + `${otherCategoriesText(plan.value.counts.otherCategories)}. To add ${one ? 'it' : 'them'}, import the list from a tierlist of that category.`
+})
+
 /** Scores of MyAnimeList (and of 10-point AniList users) read better out of 10. */
 const tenPoint = computed(() => entries.value.every(entry => !entry.score || entry.score % 10 === 0))
 
@@ -53,6 +70,7 @@ function reset() {
   error.value = null
   entries.value = []
   missing.value = []
+  uncovered.value = []
   progress.value = { done: 0 }
   placement.value = 'unranked'
   statuses.value = IMPORT_STATUSES.filter(status => status !== 'planning')
@@ -77,7 +95,9 @@ async function load() {
   try {
     if (source.value === 'anilist') {
       const name = userName.value.trim()
-      entries.value = await fetchAniListEntries(name, aniListTypeOf(store.list.category), p => (progress.value = p), current.signal)
+      const fetched = await fetchAniListEntries(name, aniListTypeOf(store.list.category), p => (progress.value = p), current.signal)
+      entries.value = fetched.entries
+      uncovered.value = fetched.uncovered
       missing.value = []
       origin.value = `${name}’s AniList list`
     }
@@ -90,6 +110,7 @@ async function load() {
       const resolved = await resolveMalEntries(exported.kind, exported.entries, p => (progress.value = p), current.signal)
       entries.value = resolved.entries
       missing.value = resolved.missing
+      uncovered.value = resolved.uncovered
       origin.value = 'your MyAnimeList export'
     }
     if (current.signal.aborted) return
@@ -163,14 +184,22 @@ const canLoad = computed(() => source.value === 'anilist' ? userName.value.trim(
       <div v-else class="space-y-4" data-testid="import-review">
         <div class="space-y-1 text-sm">
           <p>
-            Found <strong>{{ plan.counts.total }}</strong> {{ plan.counts.total === 1 ? 'work' : 'works' }} in {{ origin }}.
+            Found <strong>{{ foundCount }}</strong> {{ foundCount === 1 ? 'work' : 'works' }} in {{ origin }}.
           </p>
           <p v-if="plan.counts.otherCategory" class="text-muted">
-            {{ plan.counts.otherCategory }} belong to another category and are left out.
+            {{ otherCategoriesLine }}
+          </p>
+          <p v-if="musicVideos.length" class="text-muted">
+            {{ musicVideos.length === 1 ? '1 is a music video' : `${musicVideos.length} are music videos` }}, which tierlists leave out:
+            <ImportWorkLinks :works="musicVideos" />.
+          </p>
+          <p v-if="foreignComics.length" class="text-muted">
+            {{ foreignComics.length === 1 ? '1 is a comic' : `${foreignComics.length} are comics` }} from outside East Asia, which tierlists leave out:
+            <ImportWorkLinks :works="foreignComics" />.
           </p>
           <p v-if="missing.length" class="text-muted">
             {{ missing.length }} could not be found on AniList:
-            {{ missing.slice(0, 5).map(entry => entry.title).join(', ') }}{{ missing.length > 5 ? '…' : '' }}
+            <ImportWorkLinks :works="missingWorks" />.
           </p>
           <p v-if="plan.counts.alreadyInList" class="text-muted">
             {{ plan.counts.alreadyInList }} already in this tierlist are skipped.

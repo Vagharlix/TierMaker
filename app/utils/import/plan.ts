@@ -3,8 +3,9 @@
  * into the open tierlist, and where. Everything goes to Unranked unless the user asks to place
  * works by their score.
  */
-import type { MediaSummary, TierList } from '#shared/types/tierlist'
+import type { Category, MediaSummary, TierList } from '#shared/types/tierlist'
 import { createWorkIndex } from '../search/merge'
+import { CATEGORY_LABELS } from '../tierPresets'
 
 export type ImportStatus = 'completed' | 'current' | 'paused' | 'dropped' | 'planning'
 
@@ -41,6 +42,8 @@ export interface ImportPlan {
     total: number
     byStatus: Record<ImportStatus, number>
     otherCategory: number
+    /** The works of other categories, per category: they can be imported from a list of that category. */
+    otherCategories: Partial<Record<Category, number>>
     filteredOut: number
     alreadyInList: number
     unscored: number
@@ -80,6 +83,15 @@ export function scoreBands(tiers: TierList['tiers'], scores: number[]): Omit<Sco
   }))
 }
 
+/** "Manhwa / Manhua / Webtoon (21), Light novel / Web novel (1)": most common first. */
+export function otherCategoriesText(counts: Partial<Record<Category, number>>): string {
+  return (Object.entries(counts) as [Category, number][])
+    .filter(([, count]) => count > 0)
+    .sort(([, a], [, b]) => b - a)
+    .map(([category, count]) => `${CATEGORY_LABELS[category]} (${count})`)
+    .join(', ')
+}
+
 function bandFor(bands: Omit<ScoreBand, 'count'>[], score: number) {
   return bands.find(band => score >= band.min && score <= band.max)
 }
@@ -88,12 +100,13 @@ export function planImport(list: TierList, entries: ImportEntry[], options: Impo
   const byStatus = Object.fromEntries(IMPORT_STATUSES.map(status => [status, 0])) as Record<ImportStatus, number>
   const existing = createWorkIndex(Object.values(list.items), item => item.media)
   const seen = new Set<string>()
-  const counts = { total: entries.length, byStatus, otherCategory: 0, filteredOut: 0, alreadyInList: 0, unscored: 0 }
+  const counts: ImportPlan['counts'] = { total: entries.length, byStatus, otherCategory: 0, otherCategories: {}, filteredOut: 0, alreadyInList: 0, unscored: 0 }
   const kept: ImportEntry[] = []
 
   for (const entry of entries) {
     if (entry.media.category !== list.category) {
       counts.otherCategory++
+      counts.otherCategories[entry.media.category] = (counts.otherCategories[entry.media.category] ?? 0) + 1
       continue
     }
     byStatus[entry.status]++

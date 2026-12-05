@@ -3,8 +3,9 @@
  * MyAnimeList export through AniList (decision Q15), which knows the MAL id of most works.
  */
 import type { Category } from '#shared/types/tierlist'
-import { aniListRequest, aniListToResult, categoryOf, MEDIA_SUMMARY_FIELDS, SourceError, type AniListMedia } from '../search/anilist'
+import { aniListRequest, aniListToResult, categoryOf, MEDIA_SUMMARY_FIELDS, SourceError, uncoveredReason, type AniListMedia, type UncoveredReason } from '../search/anilist'
 import { toMediaSummary } from '../search/merge'
+import { sourceUrl } from '../providers'
 import type { MalEntry } from './malXml'
 import { normalizeStatus, type ImportEntry } from './plan'
 
@@ -16,6 +17,13 @@ export interface ImportProgress {
 }
 
 type Report = (progress: ImportProgress) => void
+
+/** A work of the user's list that no tierlist can hold, named in the review so it does not vanish. */
+export interface UncoveredWork {
+  title: string
+  reason: UncoveredReason
+  url: string | null
+}
 
 const MAX_TRIES = 6
 
@@ -73,7 +81,12 @@ const PER_CHUNK = 500
 const MAX_CHUNKS = 40
 
 /** Every work of a public AniList list, once each (custom lists repeat entries). */
-export async function fetchAniListEntries(userName: string, type: 'ANIME' | 'MANGA', report: Report, signal?: AbortSignal): Promise<ImportEntry[]> {
+export async function fetchAniListEntries(
+  userName: string,
+  type: 'ANIME' | 'MANGA',
+  report: Report,
+  signal?: AbortSignal,
+): Promise<{ entries: ImportEntry[], uncovered: UncoveredWork[] }> {
   const query = `query ($userName: String, $type: MediaType, $chunk: Int) {
     MediaListCollection(userName: $userName, type: $type, chunk: $chunk, perChunk: ${PER_CHUNK}) {
       hasNextChunk
@@ -81,6 +94,7 @@ export async function fetchAniListEntries(userName: string, type: 'ANIME' | 'MAN
     }
   }`
   const entries = new Map<number, ImportEntry>()
+  const uncovered = new Map<number, UncoveredWork>()
   for (let chunk = 1; chunk <= MAX_CHUNKS; chunk++) {
     const data = await patiently(
       () => aniListRequest<ListCollection>(query, { userName, type, chunk }, signal),
@@ -89,29 +103,37 @@ export async function fetchAniListEntries(userName: string, type: 'ANIME' | 'MAN
     )
     for (const list of data.MediaListCollection.lists) {
       for (const entry of list.entries) {
-        if (entries.has(entry.media.id)) continue
-        const converted = toEntry(entry.media, entry.status, entry.score)
-        if (converted) entries.set(entry.media.id, converted)
+        const { media } = entry
+        if (entries.has(media.id) || uncovered.has(media.id)) continue
+        const reason = uncoveredReason(media)
+        if (reason) {
+          const title = media.title?.english || media.title?.romaji || media.title?.native || `AniList #${media.id}`
+          uncovered.set(media.id, { title, reason, url: sourceUrl({ provider: 'anilist', id: String(media.id) }, type === 'ANIME' ? 'anime' : 'manga') })
+          continue
+        }
+        const converted = toEntry(media, entry.status, entry.score)
+        if (converted) entries.set(media.id, converted)
       }
     }
     report({ done: entries.size })
     if (!data.MediaListCollection.hasNextChunk) break
   }
-  return [...entries.values()]
+  return { entries: [...entries.values()], uncovered: [...uncovered.values()] }
 }
 
 const BATCH = 50
 
 /**
  * Find the works of a MyAnimeList export on AniList, 50 per request. Works AniList does not
- * know are returned apart, with their MAL title, so the user can be told.
+ * know, and works no tierlist can hold, are returned apart with their MAL title, so the user
+ * can be told.
  */
 export async function resolveMalEntries(
   kind: 'anime' | 'manga',
   malEntries: MalEntry[],
   report: Report,
   signal?: AbortSignal,
-): Promise<{ entries: ImportEntry[], missing: MalEntry[] }> {
+): Promise<{ entries: ImportEntry[], missing: MalEntry[], uncovered: UncoveredWork[] }> {
   const query = `query ($ids: [Int], $type: MediaType) {
     Page(perPage: ${BATCH}) { media(idMal_in: $ids, type: $type) { ${MEDIA_SUMMARY_FIELDS} } }
   }`
@@ -132,14 +154,22 @@ export async function resolveMalEntries(
   }
   const entries: ImportEntry[] = []
   const missing: MalEntry[] = []
+  const uncovered: UncoveredWork[] = []
   for (const malEntry of unique) {
     const media = found.get(malEntry.malId)
-    // Works AniList files in none of our categories (music videos…) are left out silently.
-    const entry = media ? toEntry(media, malEntry.status ?? 'completed', malEntry.score * 10) : null
+    if (!media) {
+      missing.push(malEntry)
+      continue
+    }
+    const reason = uncoveredReason(media)
+    if (reason) {
+      uncovered.push({ title: malEntry.title, reason, url: sourceUrl({ provider: 'mal', id: malEntry.malId }, kind === 'anime' ? 'anime' : 'manga') })
+      continue
+    }
+    const entry = toEntry(media, malEntry.status ?? 'completed', malEntry.score * 10)
     if (entry) entries.push(entry)
-    else if (!media) missing.push(malEntry)
   }
-  return { entries, missing }
+  return { entries, missing, uncovered }
 }
 
 /** Readable reason for a failed import request. */
