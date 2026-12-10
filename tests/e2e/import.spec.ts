@@ -33,7 +33,7 @@ async function routeAniList(page: Page) {
     }
     if (query.includes('idMal_in')) {
       const ids = variables.ids as number[]
-      const media = ids.filter(id => id !== 999).map(id => anime(id - 1000, `MAL work ${id}`))
+      const media = ids.filter(id => id !== 998 && id !== 999).map(id => anime(id - 1000, `MAL work ${id}`))
       await route.fulfill({ headers, json: { data: { Page: { media } } } })
       return
     }
@@ -97,24 +97,35 @@ test('imports a MyAnimeList export by score through AniList', async ({ page }) =
   const xml = `<?xml version="1.0" encoding="UTF-8" ?><myanimelist><myinfo><user_export_type>1</user_export_type></myinfo>
     <anime><series_animedb_id>1010</series_animedb_id><series_title><![CDATA[Ten]]></series_title><my_score>10</my_score><my_status>Completed</my_status></anime>
     <anime><series_animedb_id>1011</series_animedb_id><series_title><![CDATA[Five]]></series_title><my_score>5</my_score><my_status>Dropped</my_status></anime>
-    <anime><series_animedb_id>999</series_animedb_id><series_title><![CDATA[Unknown on AniList]]></series_title><my_score>8</my_score><my_status>Completed</my_status></anime>
+    <anime><series_animedb_id>998</series_animedb_id><series_title><![CDATA[Only on Kitsu]]></series_title><my_score>0</my_score><my_status>Completed</my_status></anime>
+    <anime><series_animedb_id>999</series_animedb_id><series_title><![CDATA[Unknown anywhere]]></series_title><my_score>8</my_score><my_status>Completed</my_status></anime>
   </myanimelist>`
+  // Kitsu maps MAL ids to its own works: it knows 998.
+  await page.route('https://kitsu.app/api/edge/mappings?**', route => route.fulfill({
+    headers: { 'Access-Control-Allow-Origin': '*' },
+    json: {
+      data: [{ id: '1', type: 'mappings', attributes: { externalSite: 'myanimelist/anime', externalId: '998' }, relationships: { item: { data: { id: '42', type: 'anime' } } } }],
+      included: [{ id: '42', type: 'anime', attributes: { canonicalTitle: 'Only on Kitsu', subtype: 'special', startDate: '2014-10-04', posterImage: { small: 'https://media.kitsu.app/anime/42/small.jpg' } } }],
+    },
+  }))
   await dialog.getByTestId('mal-file').setInputFiles({ name: 'animelist.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) })
   await dialog.getByRole('button', { name: 'Read the list' }).click()
 
   const review = dialog.getByTestId('import-review')
-  await expect(review).toContainText('Found 2 works in your MyAnimeList export.')
-  await expect(review).toContainText('1 could not be found on AniList: Unknown on AniList')
-  await expect(review.getByRole('link', { name: 'Unknown on AniList' })).toHaveAttribute('href', 'https://myanimelist.net/anime/999')
+  await expect(review).toContainText('Found 3 works in your MyAnimeList export.')
+  await expect(review).toContainText('1 could not be found on AniList or Kitsu: Unknown anywhere')
+  await expect(review.getByRole('link', { name: 'Unknown anywhere' })).toHaveAttribute('href', 'https://myanimelist.net/anime/999')
   await review.getByText('In tiers, by score').click()
   await expect(review.getByRole('row', { name: 'S 10 1', exact: true })).toBeVisible()
   await expect(review.getByRole('row', { name: 'A 9 0', exact: true })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Add 2 works' }).click()
+  await expect(review.getByText('1 without a score go to Unranked.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Add 3 works' }).click()
 
   // 10 → S and 5 → F: the score range 5-10 is split between the six tiers.
   await expect.poll(async () => (await itemIds(tier(page, 0))).length).toBe(1)
   await expect.poll(async () => (await itemIds(tier(page, 5))).length).toBe(1)
-  expect(await itemIds(unranked(page))).toEqual([])
+  // The work found on Kitsu has no score: it waits in Unranked.
+  await expect(unranked(page).getByRole('button', { name: 'Only on Kitsu' })).toBeVisible()
 })
 
 test('exports the list as a spreadsheet', async ({ page }) => {

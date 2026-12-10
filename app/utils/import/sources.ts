@@ -1,10 +1,14 @@
 /**
  * Reading a user's list from AniList (public lists, by username: decision Q14) and resolving a
- * MyAnimeList export through AniList (decision Q15), which knows the MAL id of most works.
+ * MyAnimeList export (decision Q15): through AniList, which knows the MAL id of most works, then
+ * Kitsu (MAL ids too), then MangaUpdates by exact title for what is left.
  */
+import type { SearchResult } from '#shared/types/search'
 import type { Category } from '#shared/types/tierlist'
+import { fetchRoute } from '../details'
 import { aniListRequest, aniListToResult, categoryOf, MEDIA_SUMMARY_FIELDS, SourceError, uncoveredReason, type AniListMedia, type UncoveredReason } from '../search/anilist'
-import { toMediaSummary } from '../search/merge'
+import { kitsuByMalIds, kitsuCategory, kitsuToResult, kitsuUncoveredReason } from '../search/kitsu'
+import { exactTitleMatch, toMediaSummary } from '../search/merge'
 import { sourceUrl } from '../providers'
 import type { MalEntry } from './malXml'
 import { normalizeStatus, type ImportEntry } from './plan'
@@ -14,6 +18,8 @@ export interface ImportProgress {
   total?: number
   /** Seconds left before AniList accepts requests again. */
   waiting?: number
+  /** Where the works AniList lacks are being looked for. */
+  stage?: 'kitsu' | 'mangaupdates'
 }
 
 type Report = (progress: ImportProgress) => void
@@ -122,11 +128,21 @@ export async function fetchAniListEntries(
 }
 
 const BATCH = 50
+/** Title lookups on MangaUpdates go through our server, which allows 60 a minute. */
+const MAX_TITLE_LOOKUPS = 25
+
+function entryFrom(result: SearchResult, status: string, score: number): ImportEntry | null {
+  const normalized = normalizeStatus(status)
+  if (!normalized) return null
+  return { media: toMediaSummary(result), score: score > 0 ? Math.min(100, Math.round(score)) : null, status: normalized }
+}
 
 /**
- * Find the works of a MyAnimeList export on AniList, 50 per request. Works AniList does not
- * know, and works no tierlist can hold, are returned apart with their MAL title, so the user
- * can be told.
+ * Find the works of a MyAnimeList export: on AniList by MAL id (50 per request), then on Kitsu
+ * by MAL id, then, for a manga export, on MangaUpdates by exact title (MAL ids are unknown
+ * there). Works none of them finds, and works no tierlist can hold, are returned apart with
+ * their MAL title, so the user can be told. Kitsu and MangaUpdates failing only leaves more
+ * works missing.
  */
 export async function resolveMalEntries(
   kind: 'anime' | 'manga',
@@ -153,8 +169,17 @@ export async function resolveMalEntries(
     report({ done: Math.min(start + BATCH, unique.length), total: unique.length })
   }
   const entries: ImportEntry[] = []
-  const missing: MalEntry[] = []
   const uncovered: UncoveredWork[] = []
+  /** Works placed so far, with their alternative titles, to tell title matches apart. */
+  const known: SearchResult[] = []
+  const malUrl = (malEntry: MalEntry) => sourceUrl({ provider: 'mal', id: malEntry.malId }, kind)
+  const place = (malEntry: MalEntry, result: SearchResult) => {
+    known.push(result)
+    const entry = entryFrom(result, malEntry.status ?? 'completed', malEntry.score * 10)
+    if (entry) entries.push(entry)
+  }
+
+  let missing: MalEntry[] = []
   for (const malEntry of unique) {
     const media = found.get(malEntry.malId)
     if (!media) {
@@ -162,12 +187,47 @@ export async function resolveMalEntries(
       continue
     }
     const reason = uncoveredReason(media)
-    if (reason) {
-      uncovered.push({ title: malEntry.title, reason, url: sourceUrl({ provider: 'mal', id: malEntry.malId }, kind === 'anime' ? 'anime' : 'manga') })
-      continue
+    if (reason) uncovered.push({ title: malEntry.title, reason, url: malUrl(malEntry) })
+    else place(malEntry, aniListToResult(media, categoryOf(media)!))
+  }
+
+  if (missing.length) {
+    report({ done: unique.length - missing.length, total: unique.length, stage: 'kitsu' })
+    const onKitsu = await kitsuByMalIds(kind, missing.map(entry => entry.malId), signal).catch((error) => {
+      if (signal?.aborted) throw error
+      return new Map()
+    })
+    missing = missing.filter((malEntry) => {
+      const media = onKitsu.get(malEntry.malId)
+      if (!media) return true
+      const category = kitsuCategory(media)
+      const reason = kitsuUncoveredReason(media)
+      if (reason || !category) uncovered.push({ title: malEntry.title, reason: reason ?? 'region', url: malUrl(malEntry) })
+      else place(malEntry, kitsuToResult(media, category, media.included))
+      return false
+    })
+  }
+
+  if (kind === 'manga' && missing.length) {
+    report({ done: unique.length - missing.length, total: unique.length, stage: 'mangaupdates' })
+    const lookups = missing.filter(entry => entry.title.trim().length >= 2).slice(0, MAX_TITLE_LOOKUPS)
+    const placed = new Set<string>()
+    for (const malEntry of lookups) {
+      let candidates: SearchResult[]
+      try {
+        candidates = await fetchRoute<SearchResult[]>('/api/mangaupdates/search', { q: malEntry.title.slice(0, 100), category: 'any' }, signal)
+      }
+      catch (error) {
+        if (signal?.aborted) throw error
+        break
+      }
+      const match = exactTitleMatch(malEntry.title, candidates, known)
+      if (match) {
+        place(malEntry, match)
+        placed.add(malEntry.malId)
+      }
     }
-    const entry = toEntry(media, malEntry.status ?? 'completed', malEntry.score * 10)
-    if (entry) entries.push(entry)
+    missing = missing.filter(entry => !placed.has(entry.malId))
   }
   return { entries, missing, uncovered }
 }

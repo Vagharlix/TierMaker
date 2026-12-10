@@ -204,7 +204,7 @@ export const useTierlistStore = defineStore('tierlist', () => {
     let details = result.details ?? null
     try {
       if (details) await rememberDetails(result.ref, details)
-      else details = await loadDetails(result.ref)
+      else details = await loadDetails(result.ref, result.category)
     }
     catch {
       return

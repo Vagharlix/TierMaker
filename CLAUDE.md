@@ -13,7 +13,7 @@
 - **Dépôt** : `Vagharlix/TierMaker`, branche d'intégration et **branche par défaut** du dépôt : **`dev`** (créée le 5 déc. 2026 depuis `main`, comme pour CardManager ; `main` ne garde que le commit initial). Commits conventionnels (`feat:`, `fix:`, `ci:`, `docs:`, `test:`, `refactor:`, `chore:`). Claude travaille sur des branches `claude/*`, committe et pousse lui-même, ouvre une PR **vers `dev`** et **la merge lui-même (squash) une fois la CI verte** (décision de Félix, 5 déc. 2026, comme sur ses autres projets) ; Félix peut relire avant et demander d'attendre. Jamais de push direct sur `dev` ni sur `main` : tout passe par une PR.
 - **Langue** : répondre à Félix **en français**. **L'interface est en anglais uniquement** (décision Q10) : tout texte visible s'écrit en anglais. Commentaires de code en anglais ; ce fichier et les workflows sont commentés en français.
 - **Décisions produit** (rapport validé, Q1–Q16) : une tierlist = **une seule catégorie** ; manhua dans « manhwa / webtoon » (les donghua restent en anime) ; doujinshi et OEL ignorés ; **aucun doublon** dans les résultats ni dans une liste, même venant de deux sources ; résumés en anglais ; contenu adulte affiché ; **aucun compte** : les listes restent dans le navigateur ; import par **pseudo** AniList (listes publiques, pas d'OAuth) et par **fichier XML** MyAnimeList ; à l'import, le choix est proposé, **réserve par défaut** ; gratuit, pas de pub.
-- **Sources** : AniList GraphQL (appelé depuis le navigateur, CORS ouvert, ~30 req/min en mode dégradé) ; MangaUpdates v1 et RanobeDB v0 via nos routes serveur (pas de CORS ; RanobeDB non commercial, ODbL, ≤ 60 req/min ; MangaUpdates demande un crédit). Rejetées : NovelUpdates (Cloudflare), WLNUpdates (HTTP 500), Novel-Index, Anime-Planet, MangaDex, Jikan.
+- **Sources** : AniList GraphQL (appelé depuis le navigateur, CORS ouvert, ~30 req/min en mode dégradé) ; Kitsu (JSON:API, navigateur, CORS ouvert : anime absents d'AniList, ids MAL des imports ; couvertures via le proxy) ; MangaUpdates v1 et RanobeDB v0 via nos routes serveur (pas de CORS ; RanobeDB non commercial, ODbL, ≤ 60 req/min ; MangaUpdates demande un crédit). Rejetées : NovelUpdates (Cloudflare), WLNUpdates (HTTP 500), Novel-Index, Anime-Planet, MangaDex, Jikan.
 - **Hébergement** : image Docker (`Dockerfile`, `compose.yaml`), probablement sur le serveur d'un ami. Pas de base de données côté serveur, pas de secret.
 - **CI** : GitHub Actions. `checks` (lint + typecheck + Vitest + build, et build de l'image Docker) et `e2e` (Playwright sur le build de production) sur push `main` / `dev` + PR ; `release` = versions numérotées (tag `vX.Y.Z` → image `ghcr.io/vagharlix/tiermaker` amd64 + arm64 et release GitHub), cf. §5.
 
@@ -73,7 +73,8 @@ TierMaker/
 │       ├── exportCsv.ts        # PUR : listToCsv (BOM + CRLF, cellules =+-@ neutralisées)
 │       ├── import/plan.ts      # PUR : statuts, scoreBands (plage de notes de l'utilisateur ÷ tiers), planImport
 │       ├── import/malXml.ts    # PUR : parseMalExport (regex, testable sous node) ; readMalFile (gzip via DecompressionStream)
-│       ├── import/sources.ts   # MediaListCollection par blocs de 500, idMal_in par 50, attente auto sur 429
+│       ├── import/sources.ts   # MediaListCollection par blocs de 500 ; export MAL : AniList (idMal_in par 50, attente auto
+│       │                       #   sur 429), puis Kitsu par id MAL, puis MangaUpdates par titre exact (manga)
 │       ├── tierlistOps.ts      # opérations PURES sur une TierList (testées) : déplacer, ajouter, dédoublonner…
 │       ├── exportPng.ts        # export PNG sur canvas 2D (computeExportLayout / wrapText testés)
 │       ├── dragOptions.ts      # options SortableJS partagées (forceFallback, délai tactile…)
@@ -81,8 +82,10 @@ TierMaker/
 │       ├── providers.ts        # noms des sources et liens vers leurs pages
 │       ├── details.ts          # résumés : fetchDetails / loadDetails (cache Dexie 7 j, purge à 30 j)
 │       ├── search/anilist.ts   # client GraphQL navigateur (requête par catégorie, 429 → pause jusqu'au reset)
-│       ├── search/merge.ts     # PUR : sameWork, mergeResults (Q12), createWorkIndex, toMediaSummary
-│       ├── search/sources.ts   # sources par catégorie (novel = AniList + RanobeDB + MangaUpdates), messages d'erreur
+│       ├── search/kitsu.ts     # client Kitsu (recherche anime, fiches, œuvres par id MAL : kitsuByMalIds)
+│       ├── search/merge.ts     # PUR : sameWork, mergeResults (Q12), createWorkIndex, toMediaSummary, exactTitleMatch
+│       ├── search/sources.ts   # sources par catégorie (anime = AniList + Kitsu ; manga, manhwa = AniList + MangaUpdates ;
+│       │                       #   novel = AniList + RanobeDB + MangaUpdates), messages d'erreur
 │       ├── sampleData.ts       # 12 light novels réels (AniList, RanobeDB, MangaUpdates) pour « Load sample »
 │       └── ids.ts              # newId() (repli si crypto.randomUUID absent : site en HTTP simple)
 ├── shared/                     # partagé app + serveur (auto-importé)

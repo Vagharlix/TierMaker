@@ -1,7 +1,7 @@
 <script setup lang="ts">
 useHead({ title: 'About · TierMaker' })
 
-const sources = [
+const sources: { name: string, url: string, use: string, terms: string, termsLabel?: string }[] = [
   {
     name: 'AniList',
     url: 'https://anilist.co',
@@ -9,9 +9,16 @@ const sources = [
     terms: 'https://docs.anilist.co/guide/terms-of-use',
   },
   {
+    name: 'Kitsu',
+    url: 'https://kitsu.app',
+    use: 'Anime search, details and covers, for the works AniList does not list separately (prologues, split seasons…); works of MyAnimeList exports that AniList lacks.',
+    terms: 'https://hummingbird-me.github.io/api-docs/',
+    termsLabel: 'API',
+  },
+  {
     name: 'MangaUpdates',
     url: 'https://www.mangaupdates.com',
-    use: 'Web novel search, details and covers.',
+    use: 'Manga, manhwa, manhua and web novel search, details and covers; works of MyAnimeList exports that AniList and Kitsu lack.',
     terms: 'https://api.mangaupdates.com',
   },
   {
@@ -49,9 +56,9 @@ const sources = [
         </h2>
         <ul class="list-disc space-y-1 pl-5">
           <li>Your tierlists are saved in your browser (IndexedDB) and never sent to our server. Clearing the site's data deletes them: export them (.json) to keep a copy.</li>
-          <li>Searches and AniList imports are sent from your browser to AniList. Web novel and light novel searches, and their summaries, go through this site to MangaUpdates and RanobeDB, without any information about you.</li>
-          <li>A MyAnimeList export file is read in your browser: only the ids of its works are sent to AniList, to find their covers and titles.</li>
-          <li>Covers from MangaUpdates and RanobeDB are relayed and cached by this site so that they can be drawn in exported images.</li>
+          <li>Searches and AniList imports are sent from your browser to AniList, and anime searches to Kitsu. Manga, manhwa and novel searches, and their summaries, go through this site to MangaUpdates and RanobeDB, without any information about you.</li>
+          <li>A MyAnimeList export file is read in your browser: only the ids of its works are sent to AniList and Kitsu, and the titles of the works they lack to MangaUpdates, to find their covers and titles.</li>
+          <li>Covers from Kitsu, MangaUpdates and RanobeDB are relayed and cached by this site so that they can be drawn in exported images.</li>
           <li>There are no cookies, no analytics and no trackers.</li>
         </ul>
       </section>
@@ -74,7 +81,7 @@ const sources = [
               {{ source.use }}
             </p>
             <ULink :to="source.terms" target="_blank" class="text-xs text-muted underline">
-              Terms
+              {{ source.termsLabel ?? 'Terms' }}
             </ULink>
           </li>
         </ul>

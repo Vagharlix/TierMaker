@@ -1,11 +1,11 @@
 import type { MediaDetails } from '#shared/types/search'
-import type { ExternalRef } from '#shared/types/tierlist'
+import type { Category, ExternalRef } from '#shared/types/tierlist'
 import { loadDetails } from '~/utils/details'
 import { PROVIDER_NAMES } from '~/utils/providers'
 import { sourceErrorMessage } from '~/utils/search/sources'
 
 /** Details of the work shown in the preview panel: given with a search hit, cached, or fetched. */
-export function useMediaDetails(source: MaybeRefOrGetter<{ ref: ExternalRef, details?: MediaDetails } | null | undefined>) {
+export function useMediaDetails(source: MaybeRefOrGetter<{ ref: ExternalRef, category: Category, details?: MediaDetails } | null | undefined>) {
   const details = shallowRef<MediaDetails | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -23,7 +23,7 @@ export function useMediaDetails(source: MaybeRefOrGetter<{ ref: ExternalRef, det
     controller = current
     loading.value = true
     try {
-      const loaded = await loadDetails(media.ref, current.signal)
+      const loaded = await loadDetails(media.ref, media.category, current.signal)
       if (!current.signal.aborted) details.value = loaded
     }
     catch (cause) {

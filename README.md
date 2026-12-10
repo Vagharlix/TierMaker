@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Rank the anime, manga, manhwa and light novels you have read and watched, in tierlists of your own.</b><br>
-  Search three databases at once, drag covers into tiers, import your AniList or MyAnimeList list, and export a picture to share. No account needed.
+  Search four databases at once, drag covers into tiers, import your AniList or MyAnimeList list, and export a picture to share. No account needed.
 </p>
 
 <p align="center">
@@ -60,7 +60,7 @@ Make as many lists as you want, rename them, duplicate them, and pick the tiers:
   <img src="docs/assets/search.jpg" width="900" alt="A search for The Apothecary Diaries: one result, found on AniList, RanobeDB and MangaUpdates, with its summary">
 </p>
 
-Type a title and results come from **AniList**, and for novels also from **RanobeDB** and **MangaUpdates**. A work found in several places shows up once, with links to each of them. Select a result to read its summary, genres and status before adding it, or drag its cover straight into a tier. Works already in your list are marked and cannot be added twice.
+Type a title and results come from **AniList**, and also from **Kitsu** for anime, **MangaUpdates** for manga, manhwa and novels, and **RanobeDB** for light novels. A work found in several places shows up once, with links to each of them. Select a result to read its summary, genres and status before adding it, or drag its cover straight into a tier. Works already in your list are marked and cannot be added twice.
 
 ### Drag, tap or type
 
@@ -86,7 +86,7 @@ Type your AniList username (public lists, no sign-in) or choose the export file 
 
 ### Your lists stay with you
 
-No account, no cookies, no ads, no tracking. Lists are saved in your browser as you go, and never sent to the server. The site only relays what browsers cannot fetch themselves: MangaUpdates and RanobeDB searches, summaries and covers.
+No account, no cookies, no ads, no tracking. Lists are saved in your browser as you go, and never sent to the server. The site only relays what browsers cannot fetch themselves: MangaUpdates and RanobeDB searches and summaries, and covers.
 
 ### On phones too
 
@@ -126,7 +126,7 @@ Only public lists can be read: the import does not sign in to AniList. Check the
 <details>
 <summary><b>How do I get my MyAnimeList export file?</b></summary>
 
-On MyAnimeList, open [Export lists](https://myanimelist.net/panel.php?go=export), export your anime or manga list, and choose the downloaded `.xml.gz` file in TierMaker (no need to extract it). The works are then found on AniList, which knows most of them.
+On MyAnimeList, open [Export lists](https://myanimelist.net/panel.php?go=export), export your anime or manga list, and choose the downloaded `.xml.gz` file in TierMaker (no need to extract it). The works are then found on AniList, which knows most of them, and the others on Kitsu and MangaUpdates.
 </details>
 
 <details>
@@ -138,7 +138,7 @@ Your lowest and highest scores are split evenly between the tiers. With MyAnimeL
 <details>
 <summary><b>A work is missing from the search</b></summary>
 
-Search by another title: English, romaji or the original one. Anime, manga and manhwa come from AniList; light and web novels also from RanobeDB and MangaUpdates. Doujinshi and comics from outside Asia are not covered.
+Search by another title: English, romaji or the original one. Results come from AniList, plus Kitsu for anime, MangaUpdates for manga, manhwa and novels, and RanobeDB for light novels. Doujinshi and comics from outside Asia are not covered.
 </details>
 
 <details>
@@ -174,10 +174,11 @@ The logo was made with code. If you are an artist and want to contribute to open
 
 - Anime, manga, manhwa and novel data and covers: **[AniList](https://anilist.co)**.
 - Light novel data and covers: **[RanobeDB](https://ranobedb.org)**, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), for non-commercial use.
-- Novel data and covers: **[MangaUpdates](https://www.mangaupdates.com)**.
+- Manga, manhwa and novel data and covers: **[MangaUpdates](https://www.mangaupdates.com)**.
+- Anime data and covers: **[Kitsu](https://kitsu.app)**.
 - List imports: **[MyAnimeList](https://myanimelist.net)** export files.
 - Built with **[Nuxt](https://nuxt.com)**, **[Nuxt UI](https://ui.nuxt.com)**, **[SortableJS](https://sortablejs.github.io/Sortable/)** and **[Dexie](https://dexie.org)**.
 
 ---
 
-<sub>For personal use. TierMaker is an unofficial fan project, not affiliated with, sponsored or endorsed by AniList, MyAnimeList, MangaUpdates or RanobeDB. Covers, titles and summaries belong to their owners and are shown as provided by these sources. "TierMaker" is a working name.</sub>
+<sub>For personal use. TierMaker is an unofficial fan project, not affiliated with, sponsored or endorsed by AniList, Kitsu, MyAnimeList, MangaUpdates or RanobeDB. Covers, titles and summaries belong to their owners and are shown as provided by these sources. "TierMaker" is a working name.</sub>
