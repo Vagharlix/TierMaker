@@ -88,14 +88,9 @@ Type your AniList username (public lists, no sign-in) or choose the export file 
 
 No account, no cookies, no ads, no tracking. Lists are saved in your browser as you go, and never sent to the server. The site only relays what browsers cannot fetch themselves: MangaUpdates and RanobeDB searches and summaries, and covers.
 
-### On phones too
+### Made for computers
 
-<p align="center">
-  <img src="docs/assets/phone-editor.jpg" width="250" alt="An anime tierlist on a phone, in the dark theme">
-  <img src="docs/assets/phone-search.jpg" width="250" alt="A search for Frieren on a phone, with the summary of the selected result">
-</p>
-
-Press and hold a cover to drag it, swipe to scroll. Light and dark themes.
+TierMaker is made for a computer screen, with a mouse and a keyboard. Light and dark themes follow your system.
 
 ## First steps
 

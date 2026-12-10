@@ -1,6 +1,6 @@
 name: E2E
 
-# Suite Playwright (Chromium : bureau + mobile émulé) sur le build de production
+# Suite Playwright (Chromium, bureau) sur le build de production
 # (`node .output/server/index.mjs`). Les couvertures sont servies par les tests
 # eux-mêmes : aucun appel réseau vers AniList, MangaUpdates ou RanobeDB.
 on:

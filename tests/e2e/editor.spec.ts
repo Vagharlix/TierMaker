@@ -88,6 +88,36 @@ test('edits, adds and deletes tiers', async ({ page }) => {
   await page.getByRole('button', { name: 'Add tier' }).click()
   await expect(page.locator('[data-tier-id]')).toHaveCount(6)
   await expect(page.getByRole('button', { name: 'Edit tier New' })).toBeVisible()
+
+  // Added from a tier, above or below it, and renamed whenever.
+  await page.getByRole('button', { name: 'Edit tier S' }).click()
+  await page.getByRole('button', { name: 'Add above' }).click()
+  await expect(page.locator('[data-tier-id]')).toHaveCount(7)
+  const labels = () => page.locator('[data-tier-id] button[aria-label^="Edit tier"]').allInnerTexts()
+  await expect.poll(labels).toEqual(['New', 'S', 'B', 'C', 'D', 'F', 'New'])
+  await page.getByRole('button', { name: 'Edit tier New' }).first().click()
+  // The popover of S may still be fading out.
+  await page.getByRole('dialog', { name: 'Edit tier New' }).getByRole('textbox', { name: 'Label' }).fill('God tier')
+  await page.keyboard.press('Escape')
+  await expect.poll(labels).toEqual(['God tier', 'S', 'B', 'C', 'D', 'F', 'New'])
+})
+
+test('moves a tier by dragging its handle, with its covers', async ({ page }) => {
+  await openSample(page)
+  const [a] = await itemIds(unranked(page))
+  await page.locator(`[data-item-id="${a}"]`).focus()
+  await page.keyboard.press('4')
+
+  const handle = page.locator('[data-tier-id]').nth(3).locator('.tier-handle')
+  await dragWithMouse(page, handle, page.locator('[data-tier-id]').first(), { x: 10, y: 5 })
+  const labels = () => page.locator('[data-tier-id] button[aria-label^="Edit tier"]').allInnerTexts()
+  await expect.poll(labels).toEqual(['C', 'S', 'A', 'B', 'D', 'F'])
+  expect(await itemIds(tier(page, 0))).toEqual([a])
+  await expect(page.getByText('Tier C is now 1 of 6')).toBeAttached()
+
+  // The arrows do the same from the keyboard.
+  await page.getByRole('button', { name: 'Move tier C down' }).click()
+  await expect.poll(labels).toEqual(['S', 'C', 'A', 'B', 'D', 'F'])
 })
 
 function pngSize(png: Buffer) {

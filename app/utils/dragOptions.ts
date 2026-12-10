@@ -21,3 +21,15 @@ export const ITEM_DRAG_OPTIONS = {
   ghostClass: 'tier-ghost',
   dragClass: 'tier-dragging',
 } as const
+
+/** Whole tiers, dragged by their handle only, so that covers keep their own drag. */
+export const TIER_DRAG_OPTIONS = {
+  group: 'tiers',
+  handle: '.tier-handle',
+  animation: 150,
+  forceFallback: true,
+  fallbackOnBody: true,
+  fallbackTolerance: 3,
+  ghostClass: 'tier-ghost',
+  dragClass: 'tier-dragging',
+} as const

@@ -14,7 +14,7 @@ TierMaker/
 ├── server/                Nitro routes: cover proxy, MangaUpdates and RanobeDB search and details
 ├── tests/
 │   ├── unit/              Vitest
-│   └── e2e/               Playwright (Chromium), desktop and an emulated phone, no network
+│   └── e2e/               Playwright (Chromium, desktop), no network
 ├── scripts/               README screenshots
 ├── deploy/                Docker Compose + Caddy example
 └── .github/workflows/     checks, e2e, release

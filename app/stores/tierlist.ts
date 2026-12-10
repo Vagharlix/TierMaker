@@ -262,6 +262,19 @@ export const useTierlistStore = defineStore('tierlist', () => {
 
   function moveTier(tierId: string, delta: -1 | 1) {
     ops.moveTier(list.value, tierId, delta)
+    announceTier(tierId)
+  }
+
+  function reorderTiers(tierIds: string[]) {
+    ops.reorderTiers(list.value, tierIds)
+  }
+
+  /** Say where a tier now is, after it was moved. */
+  function announceTier(tierId: string) {
+    const index = list.value.tiers.findIndex(tier => tier.id === tierId)
+    if (index === -1) return
+    const label = list.value.tiers[index]!.label || '(unnamed)'
+    announcement.value = `Tier ${label} is now ${index + 1} of ${list.value.tiers.length}`
   }
 
   function updateTier(tierId: string, patch: Partial<Pick<Tier, 'label' | 'color'>>) {
@@ -277,7 +290,7 @@ export const useTierlistStore = defineStore('tierlist', () => {
   return {
     list, status, ready, saveState, selectedItemId, selectedItem, itemCount, announcement, candidate,
     open, flush, moveItem, setContainerItems, announceLocation, moveItemVertically, moveItemHorizontally,
-    removeItem, addMedia, addResult, dragResult, previewResult, importAdditions, addTier, removeTier, clearTier, moveTier,
+    removeItem, addMedia, addResult, dragResult, previewResult, importAdditions, addTier, removeTier, clearTier, moveTier, reorderTiers, announceTier,
     updateTier, select, itemTitle, itemPlace,
   }
 })

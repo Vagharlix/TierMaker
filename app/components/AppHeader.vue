@@ -4,7 +4,7 @@ defineProps<{ wide?: boolean }>()
 
 <template>
   <header class="border-b border-default">
-    <div class="mx-auto flex h-14 items-center gap-3 px-4" :class="wide ? 'max-w-6xl' : 'max-w-5xl'">
+    <div class="mx-auto flex h-14 items-center gap-3 px-4" :class="wide ? 'max-w-screen-2xl' : 'max-w-5xl'">
       <NuxtLink to="/" class="flex items-center gap-2 font-bold">
         <img src="/favicon.svg" alt="" class="size-6">
         TierMaker
