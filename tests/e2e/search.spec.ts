@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dragWithMouse, itemIds, routeCovers, tier, unranked, waitForSave } from './helpers'
+import { COVER_RGB, dragWithMouse, itemIds, routeCovers, solidPng, tier, unranked, waitForSave } from './helpers'
 
 /** AniList media as the GraphQL API returns them. */
 function aniListMedia(id: number, title: string, extra: Record<string, unknown> = {}) {
@@ -152,4 +152,38 @@ test('says which source is busy and still shows the others', async ({ page }) =>
   await results(page).first().click()
   await expect(page.getByTestId('description')).toHaveText('Summary from RanobeDB.')
   await expect(page.getByTestId('preview')).toContainText('3 volumes')
+})
+
+test('adds a work by hand, with a cover from the computer, when nothing is found', async ({ page }) => {
+  await routeSources(page, {})
+  await newNovelList(page)
+  await searchBox(page).fill('my obscure web novel')
+  await expect(page.getByText('Nothing found for “my obscure web novel”.')).toBeVisible()
+  await page.getByRole('button', { name: 'Add it by hand' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Add a work by hand' })
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toHaveValue('my obscure web novel')
+  await dialog.getByRole('textbox', { name: 'Title' }).fill('My Obscure Web Novel')
+  await dialog.getByRole('spinbutton', { name: 'Year' }).fill('2019')
+  await dialog.getByLabel('Cover image').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: solidPng(600, 900, COVER_RGB) })
+  // Shrunk in the browser: a JPEG small enough to live in the list.
+  await expect(dialog.getByTestId('manual-cover')).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
+  await dialog.getByRole('button', { name: 'Add to Unranked' }).click()
+
+  const card = unranked(page).getByRole('button', { name: 'My Obscure Web Novel' })
+  await expect(card).toBeVisible()
+  await expect(page.getByTestId('preview')).toContainText('Added by hand')
+  await expect(page.getByTestId('preview')).toContainText('2019')
+
+  // Once in the list, the same title is refused.
+  await page.getByRole('button', { name: 'Add it by hand' }).click()
+  await dialog.getByRole('textbox', { name: 'Title' }).fill('my obscure web novel')
+  await dialog.getByRole('button', { name: 'Add to Unranked' }).click()
+  await expect(dialog).toContainText('is already in Unranked')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  // Its cover is kept with the list.
+  await waitForSave(page)
+  await page.reload()
+  await expect(unranked(page).getByRole('button', { name: 'My Obscure Web Novel' }).locator('img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
 })

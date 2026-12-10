@@ -4,6 +4,7 @@
  */
 import { z } from 'zod'
 import type { TierList } from '../types/tierlist'
+import { isDataCover } from '../utils/images'
 
 export const CATEGORIES = ['anime', 'manga', 'manhwa', 'novel'] as const
 export const PROVIDERS = ['anilist', 'mal', 'mangaupdates', 'ranobedb', 'kitsu', 'custom'] as const
@@ -20,8 +21,13 @@ export const LIMITS = {
 
 const text = (max = LIMITS.text) => z.string().max(max)
 const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i).transform(value => value.toLowerCase())
-/** Covers are only ever loaded over HTTPS; anything else is dropped (the card shows its title). */
-const coverUrl = z.string().max(2000).transform((value) => {
+/**
+ * Covers are only ever loaded over HTTPS, or are small images added by hand (data URLs); anything
+ * else is dropped (the card shows its title).
+ */
+const coverUrl = z.string().transform((value) => {
+  if (isDataCover(value)) return value
+  if (value.length > 2000) return ''
   try {
     return new URL(value).protocol === 'https:' ? value : ''
   }

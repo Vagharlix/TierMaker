@@ -54,10 +54,14 @@ function add(container: string | null) {
     data-testid="preview"
   >
     <CoverImage
+      v-if="media.coverUrl"
       :url="media.coverUrl"
       class="h-36 w-24 shrink-0 rounded-sm object-cover sm:h-44 sm:w-30"
       :style="{ backgroundColor: media.coverColor }"
     />
+    <div v-else class="flex h-36 w-24 shrink-0 items-center justify-center rounded-sm bg-elevated p-2 text-center text-xs text-muted sm:h-44 sm:w-30">
+      No cover
+    </div>
     <div class="min-w-0 flex-1 space-y-2">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
@@ -110,6 +114,7 @@ function add(container: string | null) {
           {{ other.name }}
         </ULink>
         <span v-if="details?.description">Summary from {{ provider }}</span>
+        <span v-if="media.ref.provider === 'custom'">Added by hand</span>
       </p>
 
       <div v-if="store.candidate && existing" class="flex flex-wrap items-center gap-2 text-sm">

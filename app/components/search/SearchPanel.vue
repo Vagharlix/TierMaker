@@ -36,6 +36,9 @@ const dragOptions = {
   preventOnFilter: false,
 } as const
 
+/** Last resort, once a search came back: add the work by hand. */
+const manualOpen = ref(false)
+
 function clone(result: SearchResult): string {
   return store.dragResult(result)
 }
@@ -79,7 +82,7 @@ function onEscape() {
           Drag a cover into a tier, or select it to read its summary and add it.
         </template>
         <template v-else-if="searchedTerms && !errors.length">
-          Nothing found for “{{ searchedTerms }}”.
+          Nothing found for “{{ searchedTerms }}”. Try another title: English, romaji or the original one.
         </template>
       </p>
       <p v-for="error in errors" :key="error" class="text-xs text-warning" role="alert">
@@ -103,6 +106,12 @@ function onEscape() {
           :in-list="inList.has(result)"
         />
       </VueDraggable>
+
+      <p v-if="searchedTerms && !loading" class="text-xs text-muted">
+        {{ results.length ? 'Not in the results?' : 'Still nothing?' }}
+        <UButton label="Add it by hand" color="neutral" variant="link" size="xs" class="p-0 align-baseline text-xs underline" @click="manualOpen = true" />
+      </p>
     </div>
+    <SearchManualAddModal v-model:open="manualOpen" :initial-title="searchedTerms" />
   </section>
 </template>

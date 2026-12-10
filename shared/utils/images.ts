@@ -16,6 +16,17 @@ export const PROXY_ALLOWED_HOSTS: readonly string[] = [
 
 export const IMAGE_PROXY_PATH = '/api/img'
 
+/**
+ * Covers of works added by hand: a small image chosen by the user, kept in the list itself as a
+ * data URL. Drawn on a canvas without tainting it, and never sent anywhere.
+ */
+const DATA_COVER = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/
+export const MAX_DATA_COVER_LENGTH = 200_000
+
+export function isDataCover(raw: string): boolean {
+  return raw.length <= MAX_DATA_COVER_LENGTH && DATA_COVER.test(raw)
+}
+
 function parseHttpsUrl(raw: string): URL | null {
   try {
     const url = new URL(raw)
@@ -35,6 +46,7 @@ export function isProxyAllowed(raw: string): boolean {
 
 /** URL to put in <img src> / load into a canvas for a given cover. */
 export function coverSrc(raw: string): string {
+  if (isDataCover(raw)) return raw
   const url = parseHttpsUrl(raw)
   if (url && DIRECT_CORS_HOSTS.includes(url.hostname)) return url.href
   if (isProxyAllowed(raw)) return `${IMAGE_PROXY_PATH}?url=${encodeURIComponent(raw)}`
@@ -47,5 +59,5 @@ export function coverSrc(raw: string): string {
  * `crossorigin="anonymous"` and drawn on a canvas without tainting it.
  */
 export function isCanvasSafe(raw: string): boolean {
-  return isProxyAllowed(raw)
+  return isDataCover(raw) || isProxyAllowed(raw)
 }
