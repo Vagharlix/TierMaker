@@ -126,6 +126,17 @@ export function moveTier(list: TierList, tierId: string, delta: -1 | 1): boolean
   return true
 }
 
+/**
+ * Put the tiers in the order of `tierIds` (a drag of a tier). Unknown ids are ignored and tiers
+ * missing from `tierIds` keep their relative order at the end: no tier is ever lost.
+ */
+export function reorderTiers(list: TierList, tierIds: string[]): void {
+  const byId = new Map(list.tiers.map(tier => [tier.id, tier]))
+  const ordered = [...new Set(tierIds)].flatMap(id => byId.get(id) ?? [])
+  const rest = list.tiers.filter(tier => !ordered.includes(tier))
+  list.tiers.splice(0, list.tiers.length, ...ordered, ...rest)
+}
+
 /** Every key a work is known by: its own provider id and the ids it has on other providers. */
 export function mediaKeys(media: MediaSummary): string[] {
   return [media.ref, ...media.crossRefs].map(ref => `${ref.provider}:${ref.id}`)

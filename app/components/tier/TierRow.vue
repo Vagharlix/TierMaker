@@ -42,7 +42,7 @@ function deleteTier() {
 </script>
 
 <template>
-  <div class="flex border-b border-default last:border-b-0" :data-tier-id="tierId">
+  <div class="flex border-b border-default bg-default last:border-b-0" :data-tier-id="tierId">
     <UPopover v-model:open="editorOpen" :content="{ side: 'right', align: 'start' }">
       <button
         type="button"
@@ -103,11 +103,14 @@ function deleteTier() {
       <TierItemCard v-for="id in tier.itemIds" :key="id" :item-id="id" />
     </VueDraggable>
 
-    <div class="flex shrink-0 flex-col justify-center border-l border-default bg-muted px-0.5">
+    <div class="flex shrink-0 flex-col items-center justify-center border-l border-default bg-muted px-0.5">
       <UButton
         size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-up"
         :disabled="isFirst" :aria-label="`Move tier ${tier.label} up`" @click="store.moveTier(tierId, -1)"
       />
+      <span class="tier-handle flex cursor-grab touch-none items-center p-0.5 text-dimmed hover:text-default active:cursor-grabbing" title="Drag to move the tier" aria-hidden="true">
+        <UIcon name="i-lucide-grip-horizontal" class="size-4" />
+      </span>
       <UButton
         size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-down"
         :disabled="isLast" :aria-label="`Move tier ${tier.label} down`" @click="store.moveTier(tierId, 1)"

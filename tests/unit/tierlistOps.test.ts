@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TierList } from '../../shared/types/tierlist'
 import {
   addMedia, addTier, createTierList, displayTitle, findDuplicateItem, locateItem, moveItem,
-  moveItemHorizontally, moveItemVertically, moveTier, removeItem, removeTier,
+  moveItemHorizontally, moveItemVertically, moveTier, removeItem, removeTier, reorderTiers,
 } from '../../app/utils/tierlistOps'
 import { media } from './fixtures'
 
@@ -150,6 +150,15 @@ describe('tiers', () => {
     expect(moveTier(list, s, -1)).toBe(false)
     moveTier(list, s, 1)
     expect(list.tiers.map(t => t.label).slice(0, 2)).toEqual(['A', 'S'])
+  })
+
+  it('puts the tiers in a dragged order without losing any', () => {
+    const { list, ids } = listWith(1)
+    moveItem(list, ids[0]!, list.tiers[1]!.id)
+    const [s, a, b] = list.tiers.map(t => t.id)
+    reorderTiers(list, [b!, s!, 'unknown', b!, a!])
+    expect(list.tiers.map(t => t.label)).toEqual(['B', 'S', 'A', 'C', 'D', 'F'])
+    expect(list.tiers[2]!.itemIds).toEqual([ids[0]])
   })
 })
 

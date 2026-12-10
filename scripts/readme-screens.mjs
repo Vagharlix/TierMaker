@@ -5,7 +5,7 @@
 // start the server with NODE_USE_ENV_PROXY=1.
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { chromium, devices } from '@playwright/test'
+import { chromium } from '@playwright/test'
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3000'
 const OUT_DIR = process.env.OUT_DIR ?? 'docs/assets'
@@ -103,23 +103,6 @@ await settle(page)
 await page.setViewportSize({ width: 1280, height: 420 })
 await shot(page, 'library.jpg')
 await desktop.close()
-
-// Phone, dark theme
-const phone = await browser.newContext({ ...devices['Pixel 7'], colorScheme: 'dark' })
-const mobile = await phone.newPage()
-await newList(mobile, 'Anime', 'Anime I have finished')
-await importMal(mobile)
-await mobile.evaluate(() => window.scrollTo(0, 0))
-await shot(mobile, 'phone-editor.jpg')
-await mobile.getByRole('searchbox').fill('frieren')
-await mobile.getByTestId('search-results').waitFor({ timeout: 30_000 })
-await settle(mobile, 2500)
-await mobile.locator('[data-result]').first().tap()
-await settle(mobile)
-await mobile.getByTestId('preview').scrollIntoViewIfNeeded()
-await mobile.evaluate(() => window.scrollBy(0, -140))
-await shot(mobile, 'phone-search.jpg')
-await phone.close()
 
 await browser.close()
 

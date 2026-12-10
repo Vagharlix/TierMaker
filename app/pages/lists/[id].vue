@@ -77,7 +77,7 @@ const exportItems = computed<DropdownMenuItem[]>(() => [
       </span>
     </AppHeader>
 
-    <main class="mx-auto max-w-6xl space-y-4 px-4 py-4">
+    <main class="mx-auto max-w-screen-2xl space-y-4 px-4 py-4">
       <div v-if="store.status === 'loading' || store.status === 'idle'" class="space-y-2">
         <USkeleton class="h-10 w-1/2" />
         <USkeleton class="h-96" />
@@ -136,9 +136,19 @@ const exportItems = computed<DropdownMenuItem[]>(() => [
           </div>
         </div>
 
-        <SearchPanel />
-        <TierItemPreview />
-        <TierBoard />
+        <!--
+          Wide screens: the tiers on the left, and on the right a column that stays in view with
+          the search, the details and Unranked, so that covers can be dragged at any time.
+          Narrower windows stack them: search, details, tiers, then Unranked.
+        -->
+        <div class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_26rem]">
+          <TierBoard class="order-3 lg:order-1" />
+          <div class="contents lg:sticky lg:top-4 lg:order-2 lg:flex lg:max-h-[calc(100dvh-2rem)] lg:flex-col lg:gap-4 lg:overflow-y-auto" data-testid="side-column">
+            <SearchPanel class="order-1 lg:shrink-0" />
+            <TierItemPreview class="order-2 lg:shrink-0" />
+            <TierReserve class="order-4 lg:flex lg:min-h-48 lg:flex-1 lg:flex-col" />
+          </div>
+        </div>
 
         <details class="text-sm text-muted">
           <summary class="cursor-pointer">
