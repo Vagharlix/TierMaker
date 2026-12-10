@@ -26,7 +26,7 @@ function titlesOf(work: Work): Set<string> {
 
 /**
  * Whether two descriptions are the same work. Shared ids decide first: one id in common means
- * yes, two different ids on the same source mean no. Otherwise the works must share a title
+ * yes, two different ids on the same source mean no (except for works added by hand). Otherwise the works must share a title
  * (normalised) and start within a few years of each other; very short titles need close years.
  */
 export function sameWork(a: Work, b: Work): boolean {
@@ -42,7 +42,8 @@ export function sameWork(a: Work, b: Work): boolean {
     const ids = idsA.get(ref.provider)
     if (!ids) continue
     if (ids.has(ref.id)) return true
-    conflict = true
+    // Works added by hand get random ids: two of them can still be the same work.
+    if (ref.provider !== 'custom') conflict = true
   }
   if (conflict) return false
 

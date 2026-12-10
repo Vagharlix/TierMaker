@@ -60,7 +60,7 @@ Make as many lists as you want, rename them, duplicate them, and pick the tiers:
   <img src="docs/assets/search.jpg" width="900" alt="A search for The Apothecary Diaries: one result, found on AniList, RanobeDB and MangaUpdates, with its summary">
 </p>
 
-Type a title and results come from **AniList**, and also from **Kitsu** for anime, **MangaUpdates** for manga, manhwa and novels, and **RanobeDB** for light novels. A work found in several places shows up once, with links to each of them. Select a result to read its summary, genres and status before adding it, or drag its cover straight into a tier. Works already in your list are marked and cannot be added twice.
+Type a title and results come from **AniList**, and also from **Kitsu** for anime, **MangaUpdates** for manga, manhwa and novels, and **RanobeDB** for light novels. A work found in several places shows up once, with links to each of them. Select a result to read its summary, genres and status before adding it, or drag its cover straight into a tier. Works already in your list are marked and cannot be added twice. If no source knows a work, add it by hand as a last resort: a title, and a cover from your computer if you like.
 
 ### Drag, tap or type
 

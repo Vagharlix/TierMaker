@@ -42,6 +42,12 @@ describe('sameWork', () => {
     expect(sameWork(result('anilist', '1', '86', { year: 2017 }), result('ranobedb', '2', '86', { year: 2017 }))).toBe(true)
     expect(sameWork(result('anilist', '1', '86'), result('ranobedb', '2', '86'))).toBe(false)
   })
+
+  it('compares works added by hand by their titles, as their ids are random', () => {
+    const custom = (id: string, title: string, year?: number) => result('custom', id, title, { year })
+    expect(sameWork(custom('a', 'My Web Novel', 2019), custom('b', 'my web novel'))).toBe(true)
+    expect(sameWork(custom('a', 'My Web Novel'), custom('b', 'Another one'))).toBe(false)
+  })
 })
 
 describe('mergeResults', () => {

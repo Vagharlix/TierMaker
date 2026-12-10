@@ -86,6 +86,8 @@ TierMaker/
 │       ├── search/merge.ts     # PUR : sameWork, mergeResults (Q12), createWorkIndex, toMediaSummary, exactTitleMatch
 │       ├── search/sources.ts   # sources par catégorie (anime = AniList + Kitsu ; manga, manhwa = AniList + MangaUpdates ;
 │       │                       #   novel = AniList + RanobeDB + MangaUpdates), messages d'erreur
+│       ├── manualWork.ts       # ajout manuel (dernier recours, sous les résultats) : fitWithin, manualWork, readCoverFile
+│       │                       #   (image du PC réduite en data URL JPEG, gardée dans la liste ; provider « custom »)
 │       ├── sampleData.ts       # 12 light novels réels (AniList, RanobeDB, MangaUpdates) pour « Load sample »
 │       └── ids.ts              # newId() (repli si crypto.randomUUID absent : site en HTTP simple)
 ├── shared/                     # partagé app + serveur (auto-importé)
