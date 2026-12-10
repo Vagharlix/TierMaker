@@ -11,6 +11,7 @@ export const PROXY_ALLOWED_HOSTS: readonly string[] = [
   ...DIRECT_CORS_HOSTS,
   'cdn.mangaupdates.com',
   'images.ranobedb.org',
+  'media.kitsu.app',
 ]
 
 export const IMAGE_PROXY_PATH = '/api/img'

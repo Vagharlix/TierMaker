@@ -46,6 +46,6 @@ Pin a version (`ghcr.io/vagharlix/tiermaker:0.1.0`) instead of `latest` to updat
 
 ## Load on the sources
 
-Searches and imports reach AniList directly from each visitor's browser, so AniList's rate limit (about 30 requests a minute) applies per visitor. MangaUpdates and RanobeDB requests go through the server, which caches them (searches for an hour, work pages for a day) and stays under 60 requests a minute per source; above that, visitors are asked to try again a moment later.
+Searches and imports reach AniList and Kitsu directly from each visitor's browser, so AniList's rate limit (about 30 requests a minute) applies per visitor. MangaUpdates and RanobeDB requests go through the server, which caches them (searches for an hour, work pages for a day) and stays under 60 requests a minute per source; above that, visitors are asked to try again a moment later.
 
 The data sources are free and run by volunteers: TierMaker is meant for personal use and small groups of friends, not for a public service with heavy traffic. RanobeDB data is under the Open Database License, for non-commercial use.

@@ -1,15 +1,25 @@
 import type { SearchResult } from '#shared/types/search'
+import { getQuery } from 'h3'
 
 const SEARCH_LIMIT = 10
 
-const searchNovels = defineCachedFunction(async (q: string): Promise<SearchResult[]> => {
+const searchSeries = defineCachedFunction(async (category: MuSearchCategory, q: string): Promise<SearchResult[]> => {
   const data = await upstreamJson(`${MU_API}/series/search`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ search: q, type: ['Novel'], perpage: SEARCH_LIMIT }),
+    body: JSON.stringify({ search: q, type: MU_TYPES[category], perpage: SEARCH_LIMIT }),
   }) as MuSearchResponse
-  return (data.results ?? []).map(hit => muToResult(hit.record, hit.hit_title))
-}, { name: 'mu-search', maxAge: 60 * 60, getKey: (q: string) => q.toLowerCase() })
+  return (data.results ?? [])
+    .filter(hit => muCategory(hit.record.type))
+    .map(hit => muToResult(hit.record, hit.hit_title))
+}, { name: 'mu-search', maxAge: 60 * 60, getKey: (category: MuSearchCategory, q: string) => `${category}:${q.toLowerCase()}` })
 
-/** Novels on MangaUpdates matching `q` (MangaUpdates does not send CORS headers, hence this route). */
-export default defineEventHandler(event => searchNovels(searchTerm(event)))
+/**
+ * Series on MangaUpdates matching `q`, of one category (`?category=manga|manhwa|novel|any`,
+ * novels by default). MangaUpdates does not send CORS headers, hence this route.
+ */
+export default defineEventHandler((event) => {
+  const raw = getQuery(event).category
+  const category: MuSearchCategory = typeof raw === 'string' && raw in MU_TYPES ? raw as MuSearchCategory : 'novel'
+  return searchSeries(category, searchTerm(event))
+})

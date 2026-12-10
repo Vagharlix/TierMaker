@@ -91,8 +91,8 @@ export function categoryOf(media: AniListMedia): Category | null {
   return null
 }
 
-/** Why no tierlist can hold an AniList entry: a music video, or a comic from outside East Asia. */
-export type UncoveredReason = 'music' | 'region'
+/** Why no tierlist can hold a work: a music video, a comic from outside East Asia, a doujinshi. */
+export type UncoveredReason = 'music' | 'region' | 'doujinshi'
 
 export function uncoveredReason(media: AniListMedia): UncoveredReason | null {
   if (categoryOf(media)) return null

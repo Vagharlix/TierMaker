@@ -46,6 +46,9 @@ const missingWorks = computed(() => missing.value.map(entry => ({
 })))
 const musicVideos = computed(() => uncovered.value.filter(work => work.reason === 'music'))
 const foreignComics = computed(() => uncovered.value.filter(work => work.reason === 'region'))
+const doujinshi = computed(() => uncovered.value.filter(work => work.reason === 'doujinshi'))
+/** Sources a MyAnimeList export is resolved through (MangaUpdates knows no anime). */
+const malSources = computed(() => isAnime.value ? 'AniList or Kitsu' : 'AniList, Kitsu or MangaUpdates')
 const otherCategoriesLine = computed(() => {
   const count = plan.value.counts.otherCategory
   const one = count === 1
@@ -162,7 +165,7 @@ const canLoad = computed(() => source.value === 'anilist' ? userName.value.trim(
           <template #help>
             On MyAnimeList, open
             <ULink to="https://myanimelist.net/panel.php?go=export" target="_blank" class="text-primary">Export lists</ULink>,
-            export your {{ isAnime ? 'anime' : 'manga' }} list and choose the downloaded file. The works are found through AniList.
+            export your {{ isAnime ? 'anime' : 'manga' }} list and choose the downloaded file. The works are found on AniList, then {{ isAnime ? 'Kitsu' : 'Kitsu and MangaUpdates' }}.
           </template>
         </UFormField>
 
@@ -171,6 +174,9 @@ const canLoad = computed(() => source.value === 'anilist' ? userName.value.trim(
           <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
           <template v-if="progress.waiting">
             AniList asks to slow down: resuming in {{ progress.waiting }} s…
+          </template>
+          <template v-else-if="progress.stage">
+            {{ progress.done }} / {{ progress.total }} found. Looking for the others on {{ progress.stage === 'kitsu' ? 'Kitsu' : 'MangaUpdates' }}…
           </template>
           <template v-else-if="progress.total">
             Finding the works on AniList: {{ progress.done }} / {{ progress.total }}
@@ -197,8 +203,12 @@ const canLoad = computed(() => source.value === 'anilist' ? userName.value.trim(
             {{ foreignComics.length === 1 ? '1 is a comic' : `${foreignComics.length} are comics` }} from outside East Asia, which tierlists leave out:
             <ImportWorkLinks :works="foreignComics" />.
           </p>
+          <p v-if="doujinshi.length" class="text-muted">
+            {{ doujinshi.length === 1 ? '1 is a doujinshi' : `${doujinshi.length} are doujinshi` }}, which tierlists leave out:
+            <ImportWorkLinks :works="doujinshi" />.
+          </p>
           <p v-if="missing.length" class="text-muted">
-            {{ missing.length }} could not be found on AniList:
+            {{ missing.length }} could not be found on {{ malSources }}:
             <ImportWorkLinks :works="missingWorks" />.
           </p>
           <p v-if="plan.counts.alreadyInList" class="text-muted">

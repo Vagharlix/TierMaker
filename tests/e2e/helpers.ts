@@ -55,6 +55,8 @@ export async function routeCovers(page: Page, failing: string[] = []) {
   for (const pattern of ['https://s4.anilist.co/**', 'https://images.ranobedb.org/**', 'https://cdn.mangaupdates.com/**', '**/api/img?**']) {
     await page.route(pattern, handler)
   }
+  // Kitsu knows nothing unless a test says otherwise: no test reaches the real API.
+  await page.route('https://kitsu.app/**', route => route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { data: [], included: [] } }))
 }
 
 /** Create the sample list from the empty library and open it. */

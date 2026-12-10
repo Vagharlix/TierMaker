@@ -141,20 +141,80 @@ describe('planImport', () => {
 describe('resolveMalEntries', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('sets apart the works AniList lacks and those no tierlist holds', async () => {
-    const anime = (idMal: number, format: string) => ({
-      id: idMal + 1000, idMal, type: 'ANIME', format, countryOfOrigin: 'JP', title: { romaji: `Work ${idMal}` }, coverImage: {},
-    })
-    const fetch = vi.fn(async () => new Response(JSON.stringify({ data: { Page: { media: [anime(1, 'TV'), anime(2, 'MUSIC')] } } })))
+  const anime = (idMal: number, format: string) => ({
+    id: idMal + 1000, idMal, type: 'ANIME', format, countryOfOrigin: 'JP', title: { romaji: `Work ${idMal}` }, coverImage: {},
+  })
+  /** Kitsu's answer to a mappings lookup: each MAL id with the work it points to. */
+  const kitsuMappings = (kind: 'anime' | 'manga', works: { malId: string, id: string, subtype: string, title: string }[]) => ({
+    data: works.map(work => ({
+      id: `m${work.id}`, type: 'mappings',
+      attributes: { externalSite: `myanimelist/${kind}`, externalId: work.malId },
+      relationships: { item: { data: { id: work.id, type: kind } } },
+    })),
+    included: works.map(work => ({ id: work.id, type: kind, attributes: { canonicalTitle: work.title, subtype: work.subtype } })),
+  })
+  const json = (body: unknown) => new Response(JSON.stringify(body))
+
+  it('looks on Kitsu for the works AniList lacks, and sets apart those no tierlist holds', async () => {
+    const fetch = vi.fn(async (url: string) => url.startsWith('https://kitsu.app/')
+      ? json(kitsuMappings('anime', [{ malId: '3', id: '8494', subtype: 'special', title: 'Prologue' }, { malId: '4', id: '9000', subtype: 'music', title: 'Song' }]))
+      : json({ data: { Page: { media: [anime(1, 'TV'), anime(2, 'MUSIC')] } } }))
     vi.stubGlobal('fetch', fetch)
+    const stages: (string | undefined)[] = []
     const result = await resolveMalEntries('anime', [
       { malId: '1', title: 'Show', score: 8, status: 'completed' },
       { malId: '2', title: 'Clip', score: 7, status: 'completed' },
-      { malId: '3', title: 'Prologue', score: 0, status: null },
+      { malId: '3', title: 'Prologue', score: 9, status: 'completed' },
+      { malId: '4', title: 'Song', score: 0, status: null },
+      { malId: '5', title: 'Nowhere', score: 0, status: null },
+    ], progress => stages.push(progress.stage))
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(String(fetch.mock.calls[1]![0])).toContain('filter%5BexternalId%5D=3%2C4%2C5')
+    expect(stages).toContain('kitsu')
+    expect(result.entries.map(entry => [entry.media.ref, entry.media.crossRefs, entry.score])).toEqual([
+      [{ provider: 'anilist', id: '1001' }, [{ provider: 'mal', id: '1' }], 80],
+      [{ provider: 'kitsu', id: '8494' }, [{ provider: 'mal', id: '3' }], 90],
+    ])
+    expect(result.uncovered).toEqual([
+      { title: 'Clip', reason: 'music', url: 'https://myanimelist.net/anime/2' },
+      { title: 'Song', reason: 'music', url: 'https://myanimelist.net/anime/4' },
+    ])
+    expect(result.missing.map(entry => entry.title)).toEqual(['Nowhere'])
+  })
+
+  it('finds what is left of a manga export on MangaUpdates by exact title', async () => {
+    const manhwa = { id: 119257, idMal: 132214, type: 'MANGA', format: 'MANGA', countryOfOrigin: 'KR', title: { romaji: 'Jeonjijeok Dokja Sijeom', english: 'Omniscient Reader' }, synonyms: ['Omniscient Reader\'s Viewpoint'], startDate: { year: 2020 }, coverImage: {} }
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.startsWith('https://kitsu.app/')
+      ? json({ data: [], included: [] })
+      : json({ data: { Page: { media: [manhwa] } } })))
+    const route = vi.fn(async (_path: string, options: { query: Record<string, string> }) => options.query.q === 'Omniscient Reader\'s Viewpoint'
+      ? [
+          { ref: { provider: 'mangaupdates', id: '1' }, crossRefs: [], category: 'manhwa', title: { fallback: 'Omniscient Reader' }, altTitles: ['Omniscient Reader\'s Viewpoint'], year: 2020, coverUrl: '', isAdult: false },
+          { ref: { provider: 'mangaupdates', id: '2' }, crossRefs: [], category: 'novel', title: { fallback: 'Omniscient Reader\'s Viewpoint (Novel)' }, year: 2018, coverUrl: '', isAdult: false },
+        ]
+      : [])
+    vi.stubGlobal('$fetch', route)
+    const result = await resolveMalEntries('manga', [
+      { malId: '132214', title: 'Omniscient Reader\'s Viewpoint', score: 9, status: 'current' },
+      { malId: '143441', title: 'Omniscient Reader\'s Viewpoint', score: 10, status: 'completed' },
+      { malId: '7', title: 'Unknown', score: 0, status: 'completed' },
     ], () => {})
-    expect(fetch).toHaveBeenCalledOnce()
-    expect(result.entries.map(entry => [entry.media.ref.id, entry.score, entry.status])).toEqual([['1001', 80, 'completed']])
-    expect(result.uncovered).toEqual([{ title: 'Clip', reason: 'music', url: 'https://myanimelist.net/anime/2' }])
-    expect(result.missing.map(entry => entry.title)).toEqual(['Prologue'])
+    expect(route.mock.calls.map(call => call[1].query)).toEqual([
+      { q: 'Omniscient Reader\'s Viewpoint', category: 'any' },
+      { q: 'Unknown', category: 'any' },
+    ])
+    expect(result.entries.map(entry => [entry.media.ref.provider, entry.media.category, entry.score])).toEqual([
+      ['anilist', 'manhwa', 90],
+      ['mangaupdates', 'novel', 100],
+    ])
+    expect(result.missing.map(entry => entry.malId)).toEqual(['7'])
+  })
+
+  it('leaves works missing when Kitsu fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.startsWith('https://kitsu.app/')
+      ? new Response('', { status: 500 })
+      : json({ data: { Page: { media: [] } } })))
+    const result = await resolveMalEntries('anime', [{ malId: '3', title: 'Prologue', score: 0, status: 'completed' }], () => {})
+    expect(result.missing.map(entry => entry.malId)).toEqual(['3'])
   })
 })

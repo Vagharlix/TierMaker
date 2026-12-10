@@ -1,7 +1,29 @@
 import type { MediaDetails, SearchResult } from '#shared/types/search'
+import type { Category } from '#shared/types/tierlist'
 import { plainText, stripFormatSuffix } from '#shared/utils/text'
 
 export const MU_API = 'https://api.mangaupdates.com/v1'
+
+/** MangaUpdates types searched per category ("any": every type a tierlist holds, for imports). */
+export const MU_TYPES = {
+  manga: ['Manga'],
+  manhwa: ['Manhwa', 'Manhua'],
+  novel: ['Novel'],
+  any: ['Manga', 'Manhwa', 'Manhua', 'Novel'],
+} as const
+
+export type MuSearchCategory = keyof typeof MU_TYPES
+
+/** Category of a MangaUpdates type, or null for types no tierlist holds (OEL, doujinshi…). */
+export function muCategory(type: string | null | undefined): Category | null {
+  switch (type) {
+    case 'Manga': return 'manga'
+    case 'Manhwa':
+    case 'Manhua': return 'manhwa'
+    case 'Novel': return 'novel'
+    default: return null
+  }
+}
 
 /** The subset of a MangaUpdates series record we read (search hits and series pages share it). */
 export interface MuRecord {
@@ -43,7 +65,7 @@ export function muDescription(raw: string | null | undefined): string | undefine
   return plainText(synopsis) || undefined
 }
 
-/** A MangaUpdates series as a search result. We only query MangaUpdates for novels. */
+/** A MangaUpdates series as a search result (callers keep the types a tierlist holds). */
 export function muToResult(record: MuRecord, hitTitle?: string): SearchResult {
   const details = muToDetails(record)
   const title = stripFormatSuffix(record.title)
@@ -54,7 +76,7 @@ export function muToResult(record: MuRecord, hitTitle?: string): SearchResult {
   return {
     ref: { provider: 'mangaupdates', id: String(record.series_id) },
     crossRefs: [],
-    category: 'novel',
+    category: muCategory(record.type) ?? 'novel',
     title: { fallback: title, romaji: title },
     coverUrl: record.image?.url?.original ?? '',
     format: record.type ?? 'Novel',

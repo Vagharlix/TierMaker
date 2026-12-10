@@ -3,9 +3,10 @@
  * (it stays small and works offline): they are fetched on demand and cached in IndexedDB.
  */
 import type { MediaDetails } from '#shared/types/search'
-import type { ExternalRef } from '#shared/types/tierlist'
+import type { Category, ExternalRef } from '#shared/types/tierlist'
 import { useDb } from './db'
 import { aniListMediaDetails, SourceError } from './search/anilist'
+import { kitsuMediaDetails } from './search/kitsu'
 
 export const DETAILS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 const PRUNE_AFTER_MS = 30 * 24 * 60 * 60 * 1000
@@ -27,11 +28,16 @@ export async function fetchRoute<T>(path: string, query: Record<string, string> 
   }
 }
 
-/** Fetch the details of a work from its source, or null when the source has none to give. */
-export async function fetchDetails(ref: ExternalRef, signal?: AbortSignal): Promise<MediaDetails | null> {
+/**
+ * Fetch the details of a work from its source, or null when the source has none to give. Kitsu
+ * numbers anime and manga separately, hence the category.
+ */
+export async function fetchDetails(ref: ExternalRef, category: Category, signal?: AbortSignal): Promise<MediaDetails | null> {
   switch (ref.provider) {
     case 'anilist':
       return aniListMediaDetails(ref.id, signal)
+    case 'kitsu':
+      return kitsuMediaDetails(category, ref.id, signal)
     case 'ranobedb':
       return fetchRoute<MediaDetails>(`/api/ranobedb/series/${encodeURIComponent(ref.id)}`, {}, signal)
     case 'mangaupdates':
@@ -51,11 +57,11 @@ export async function rememberDetails(ref: ExternalRef, details: MediaDetails): 
 }
 
 /** Details from the cache when recent enough, otherwise from the source (then cached). */
-export async function loadDetails(ref: ExternalRef, signal?: AbortSignal): Promise<MediaDetails | null> {
+export async function loadDetails(ref: ExternalRef, category: Category, signal?: AbortSignal): Promise<MediaDetails | null> {
   const cached = await useDb().details.get(detailsKey(ref)).catch(() => undefined)
   if (cached && Date.now() - cached.fetchedAt < DETAILS_MAX_AGE_MS) return cached.details
   try {
-    const details = await fetchDetails(ref, signal)
+    const details = await fetchDetails(ref, category, signal)
     if (details) await rememberDetails(ref, details)
     return details
   }

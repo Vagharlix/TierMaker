@@ -6,7 +6,7 @@ import { normalizeTitle } from '#shared/utils/text'
 type Work = MediaSummary & { altTitles?: string[] }
 
 /** Sources by trust, best first (decision Q12): the first one describes a merged result. */
-export const SOURCE_PRIORITY = ['anilist', 'ranobedb', 'mangaupdates'] as const
+export const SOURCE_PRIORITY = ['anilist', 'kitsu', 'ranobedb', 'mangaupdates'] as const
 
 const MAX_YEAR_GAP = 3
 
@@ -177,4 +177,17 @@ export function createWorkIndex<T>(entries: T[], workOf: (entry: T) => Work) {
       return undefined
     },
   }
+}
+
+/**
+ * The one candidate whose title is exactly `title` (normalised), leaving out works already
+ * known (`known`): how an import places a MyAnimeList work that no source finds by its id. Null
+ * when none or several match, rather than guess.
+ */
+export function exactTitleMatch<T extends Work>(title: string, candidates: T[], known: Work[] = []): T | null {
+  const wanted = normalizeTitle(title)
+  if (!wanted) return null
+  const matches = candidates.filter(candidate =>
+    titlesOf(candidate).has(wanted) && !known.some(work => sameWork(work, candidate)))
+  return matches.length === 1 ? matches[0]! : null
 }

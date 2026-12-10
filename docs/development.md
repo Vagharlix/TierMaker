@@ -45,7 +45,7 @@ pnpm test                     # Vitest
 pnpm test:e2e                 # Playwright; starts `nuxt dev` unless a server already listens
 ```
 
-The browser tests serve covers and answer AniList, MangaUpdates and RanobeDB themselves, so they need no network. Variants:
+The browser tests serve covers and answer AniList, Kitsu, MangaUpdates and RanobeDB themselves, so they need no network. Variants:
 
 ```bash
 E2E_PREVIEW=1 pnpm test:e2e   # against the production build (run `pnpm build` first), like the CI
@@ -82,4 +82,4 @@ node .output/server/index.mjs &
 node scripts/readme-screens.mjs   # BASE_URL=http://localhost:3000 OUT_DIR=docs/assets
 ```
 
-It needs the network: AniList, RanobeDB, MangaUpdates and their covers.
+It needs the network: AniList, Kitsu, RanobeDB, MangaUpdates and their covers.
