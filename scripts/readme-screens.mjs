@@ -71,7 +71,7 @@ await shot(page, 'hero.jpg')
 
 // Export the image, then show it at a readable size.
 const download = page.waitForEvent('download')
-await page.getByRole('button', { name: 'Export PNG' }).click()
+await page.getByRole('button', { name: 'Export image' }).click()
 const png = await readFile(await (await download).path())
 const viewer = await desktop.newPage()
 await viewer.setContent(`<body style="margin:0;background:#fff"><img id="png" style="width:1000px;display:block" src="data:image/png;base64,${png.toString('base64')}"></body>`)

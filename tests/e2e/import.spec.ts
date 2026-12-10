@@ -136,7 +136,7 @@ test('exports the list as a spreadsheet', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Read the list' }).click()
   await dialog.getByRole('button', { name: 'Add 3 works' }).click()
 
-  await page.getByRole('button', { name: 'More export formats' }).click()
+  await page.getByRole('button', { name: 'Share' }).click()
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('menuitem', { name: 'Spreadsheet (.csv)' }).click()
   const download = await downloadPromise

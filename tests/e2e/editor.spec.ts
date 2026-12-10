@@ -135,7 +135,7 @@ test('exports a PNG with the covers drawn on it', async ({ page }) => {
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export PNG' }).click(),
+    page.getByRole('button', { name: 'Export image' }).click(),
   ])
   expect(download.suggestedFilename()).toBe('light-novels-sample.png')
   const png = await readFile((await download.path())!)
@@ -166,7 +166,7 @@ test('draws a placeholder and warns when a cover cannot be loaded', async ({ pag
   await page.getByRole('switch', { name: 'Include unranked' }).click()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export PNG' }).click(),
+    page.getByRole('button', { name: 'Export image' }).click(),
   ])
   const png = await readFile((await download.path())!)
   expect(pngSize(png).width).toBe((32 + 100 + 10 * 80) * 2)

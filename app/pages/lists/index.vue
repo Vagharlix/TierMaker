@@ -77,11 +77,7 @@ async function confirmDelete() {
   }
 }
 
-async function importFile(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  if (!file) return
+async function importFile(file: File) {
   try {
     const result = await importList(db, await readJsonFile(file))
     if (!result.ok) {
@@ -92,26 +88,49 @@ async function importFile(event: Event) {
       title: `“${result.list.title}” imported`,
       description: result.repaired.length ? 'Some inconsistent entries were fixed.' : undefined,
       color: 'success',
+      actions: [{ label: 'Open it', to: `/lists/${result.list.id}`, color: 'neutral', variant: 'outline' }],
     })
   }
   catch (cause) {
     fail('Import failed', cause)
   }
 }
+
+function onFileChosen(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) void importFile(file)
+}
+
+// A tierlist file received from a friend can also be dropped anywhere on the page.
+const dropZone = useTemplateRef<HTMLElement>('dropZone')
+const { isOverDropZone } = useDropZone(dropZone, {
+  onDrop: (files) => {
+    for (const file of files ?? []) void importFile(file)
+  },
+})
 </script>
 
 <template>
   <div>
     <AppHeader />
-    <main class="mx-auto max-w-5xl space-y-6 px-4 py-6">
+    <main
+      ref="dropZone"
+      class="mx-auto max-w-5xl space-y-6 rounded-lg px-4 py-6 outline-2 outline-offset-4 outline-transparent"
+      :class="isOverDropZone && 'outline-dashed outline-primary'"
+    >
       <div class="flex flex-wrap items-center gap-2">
         <h1 class="mr-auto text-2xl font-bold">
           My tierlists
         </h1>
         <UButton label="Import file" icon="i-lucide-file-up" color="neutral" variant="outline" @click="fileInput?.click()" />
         <UButton label="New tierlist" icon="i-lucide-plus" @click="newListOpen = true" />
-        <input ref="fileInput" type="file" accept=".json,application/json" class="hidden" data-testid="import-json" @change="importFile">
+        <input ref="fileInput" type="file" accept=".json,application/json" class="hidden" data-testid="import-json" @change="onFileChosen">
       </div>
+      <p class="-mt-4 text-sm text-muted">
+        Received a tierlist file (.json)? Open it with <strong class="font-medium">Import file</strong>, or drop it on this page.
+      </p>
 
       <UAlert
         v-if="error"

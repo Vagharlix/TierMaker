@@ -52,19 +52,19 @@ One tierlist ranks one kind of work:
 - **Manhwa / Manhua / Webtoon**: Korean, Chinese and Taiwanese comics.
 - **Light novel / Web novel**: Japanese light novels, Chinese and Korean web novels.
 
-Make as many lists as you want, rename them, duplicate them, and pick the tiers: labels, colours, order, as many as you need.
+Make as many lists as you want, rename them, duplicate them, and shape the tiers at any time: rename them, recolour them, add or delete them, and drag them into another order.
 
-### Search three databases, without duplicates
+### Search four databases, without duplicates
 
 <p align="center">
-  <img src="docs/assets/search.jpg" width="900" alt="A search for The Apothecary Diaries: one result, found on AniList, RanobeDB and MangaUpdates, with its summary">
+  <img src="docs/assets/search.jpg" width="900" alt="A light novel tierlist with a search for The Apothecary Diaries in the side column: one result, found on AniList, RanobeDB and MangaUpdates, with its summary">
 </p>
 
 Type a title and results come from **AniList**, and also from **Kitsu** for anime, **MangaUpdates** for manga, manhwa and novels, and **RanobeDB** for light novels. A work found in several places shows up once, with links to each of them. Select a result to read its summary, genres and status before adding it, or drag its cover straight into a tier. Works already in your list are marked and cannot be added twice. If no source knows a work, add it by hand as a last resort: a title, and a cover from your computer if you like.
 
-### Drag, tap or type
+### Drag or type
 
-Drag covers with the mouse, a finger or a stylus. Everything also works with the keyboard: <kbd>/</kbd> goes to the search box, <kbd>1</kbd>–<kbd>9</kbd> send the focused cover to that tier, <kbd>0</kbd> back to *Unranked*, <kbd>Alt</kbd> + arrows move it around. A right-click opens a menu with the same actions.
+The search, the details of the selected work and *Unranked* stay in a column next to the tiers, so any cover can be dragged into any tier at any time, even after importing hundreds of works. Everything also works with the keyboard: <kbd>/</kbd> goes to the search box, <kbd>1</kbd>–<kbd>9</kbd> send the focused cover to that tier, <kbd>0</kbd> back to *Unranked*, <kbd>Alt</kbd> + arrows move it around. A right-click opens a menu with the same actions.
 
 ### Import your AniList or MyAnimeList list
 
@@ -72,17 +72,19 @@ Drag covers with the mouse, a finger or a stylus. Everything also works with the
   <img src="docs/assets/import.jpg" width="420" alt="The import window: 24 works found in a MyAnimeList export, placed in tiers by score">
 </p>
 
-Type your AniList username (public lists, no sign-in) or choose the export file of your MyAnimeList list. Pick the statuses to include, then put everything in *Unranked* to rank it yourself, or let your scores place the works in the tiers.
+Type your AniList username (public lists, no sign-in) or choose the export file of your MyAnimeList list. Works AniList does not know are looked for on Kitsu and MangaUpdates. Pick the statuses to include, then put everything in *Unranked* to rank it yourself, or let your scores place the works in the tiers.
 
-### Export a picture, a file or a spreadsheet
+### Share a file or a picture
 
 <p align="center">
   <img src="docs/assets/export.jpg" width="450" alt="The exported picture of an anime tierlist, with the data sources credited at the bottom">
 </p>
 
-- **PNG picture** to share, with or without the *Unranked* row.
-- **.json file** to keep a copy, move the list to another browser or edit it later.
-- **.csv spreadsheet** with tiers, ranks, titles and ids.
+No link to create and no account: *Share* downloads a file to send.
+
+- **Tierlist file (.json)**: your friend opens it with *Import file* in *My tierlists* (or drops it on that page) and gets the whole list, to look at or rank their own way. It is also how you keep a copy or move a list to another browser.
+- **Image (.png)** to post anywhere, with or without the *Unranked* row (*Export image*).
+- **Spreadsheet (.csv)** with tiers, ranks, titles and ids.
 
 ### Your lists stay with you
 
@@ -95,10 +97,10 @@ TierMaker is made for a computer screen, with a mouse and a keyboard. Light and 
 ## First steps
 
 1. **Open *My tierlists*** and create a list, or try the sample to see how it works.
-2. **Search** for a work above the tiers and drag its cover into a tier, or select it and choose a tier.
+2. **Search** for a work in the column next to the tiers and drag its cover into a tier, or select it and choose a tier.
 3. **Import** your AniList or MyAnimeList list with *Import list*, if you keep one.
-4. **Arrange** the tiers: click a tier's label to rename it, change its colour, add or remove tiers.
-5. **Export** the picture with *Export PNG*, and the .json file from the menu next to it to keep a copy.
+4. **Arrange** the tiers: click a tier's label to rename it, change its colour, add or remove tiers; drag its handle to move it.
+5. **Share** it: *Export image* for a picture, *Share* for the file a friend can open.
 
 <p align="center">
   <img src="docs/assets/library.jpg" width="900" alt="The list of tierlists: light novels and anime">
@@ -109,7 +111,7 @@ TierMaker is made for a computer screen, with a mouse and a keyboard. Light and 
 <details>
 <summary><b>Where are my lists, and how do I move them to another device?</b></summary>
 
-In the browser you made them in (IndexedDB). Clearing the site's data deletes them. To keep a copy or use them elsewhere, export each list as a .json file (*Export PNG* menu, or the list's menu in *My tierlists*) and open it with *Import file* on the other device.
+In the browser you made them in (IndexedDB). Clearing the site's data deletes them. To keep a copy or use them elsewhere, export each list as a .json file (*Share* menu, or the list's menu in *My tierlists*) and open it with *Import file* on the other device.
 </details>
 
 <details>
@@ -133,7 +135,7 @@ Your lowest and highest scores are split evenly between the tiers. With MyAnimeL
 <details>
 <summary><b>A work is missing from the search</b></summary>
 
-Search by another title: English, romaji or the original one. Results come from AniList, plus Kitsu for anime, MangaUpdates for manga, manhwa and novels, and RanobeDB for light novels. Doujinshi and comics from outside Asia are not covered.
+Search by another title: English, romaji or the original one. Results come from AniList, plus Kitsu for anime, MangaUpdates for manga, manhwa and novels, and RanobeDB for light novels. Doujinshi and comics from outside Asia are not covered. If it is still missing, *Add it by hand* under the results: give it a title, and a cover from your computer if you like.
 </details>
 
 <details>
