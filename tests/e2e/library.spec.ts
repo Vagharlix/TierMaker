@@ -53,29 +53,45 @@ test('creates, renames, duplicates and deletes lists from the library', async ({
   await expect(page.locator('[data-list-id]')).toHaveCount(1)
 })
 
-test('exports a list as JSON and imports it back', async ({ page }) => {
+test('shares a list as a file that a friend imports', async ({ page, browser, baseURL }) => {
   await openSample(page)
   const [a] = await itemIds(unranked(page))
   await page.locator(`[data-item-id="${a}"]`).focus()
   await page.keyboard.press('2')
   await waitForSave(page)
 
-  await page.getByRole('button', { name: 'More export formats' }).click()
+  await page.getByRole('button', { name: 'Share' }).click()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('menuitem', { name: /\.json/ }).click(),
+    page.getByRole('menuitem', { name: /Tierlist file \(\.json\)/ }).click(),
   ])
   expect(download.suggestedFilename()).toBe('light-novels-sample.json')
   const json = JSON.parse(await readFile((await download.path())!, 'utf8'))
   expect(json).toMatchObject({ schemaVersion: 1, category: 'novel', exportedBy: 'TierMaker' })
 
-  await page.goto('/lists')
-  await page.getByTestId('import-json').setInputFiles((await download.path())!)
-  await expect(toastTitle(page, '“Light novels (sample)” imported')).toBeVisible()
-  await expect(page.locator('[data-list-id]')).toHaveCount(2)
+  // The friend, in another browser: imports it from My tierlists and opens it from the toast.
+  const friend = await browser.newPage({ baseURL })
+  await routeCovers(friend)
+  await friend.goto('/lists')
+  await friend.getByTestId('import-json').setInputFiles((await download.path())!)
+  await expect(toastTitle(friend, '“Light novels (sample)” imported')).toBeVisible()
+  await friend.getByRole('link', { name: 'Open it' }).click()
+  await expect(friend).toHaveURL(/\/lists\/[\w-]+$/)
+  await expect.poll(() => itemIds(tier(friend, 1)).then(ids => ids.length)).toBe(1)
 
-  await page.locator('[data-list-id]').first().getByRole('link').click()
-  await expect.poll(() => itemIds(tier(page, 1)).then(ids => ids.length)).toBe(1)
+  // Dropped on the page, the file is imported too.
+  const bytes = [...await readFile((await download.path())!)]
+  await friend.goto('/lists')
+  await expect(friend.locator('[data-list-id]')).toHaveCount(1)
+  const dropped = await friend.evaluateHandle((data) => {
+    const transfer = new DataTransfer()
+    transfer.items.add(new File([new Uint8Array(data)], 'light-novels-sample.json', { type: 'application/json' }))
+    return transfer
+  }, bytes)
+  await friend.locator('main').dispatchEvent('dragenter', { dataTransfer: dropped })
+  await friend.locator('main').dispatchEvent('drop', { dataTransfer: dropped })
+  await expect(friend.locator('[data-list-id]')).toHaveCount(2)
+  await friend.close()
 })
 
 test('refuses a file that is not a tierlist', async ({ page }) => {
@@ -104,7 +120,7 @@ async function coversFromLibraryToExport(page: Page) {
   await page.getByRole('switch', { name: 'Include unranked' }).click()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export PNG' }).click(),
+    page.getByRole('button', { name: 'Export image' }).click(),
   ])
   expect(download.suggestedFilename()).toBe('light-novels-sample.png')
   await expect(toastTitle(page, /could not be loaded/)).toHaveCount(0)

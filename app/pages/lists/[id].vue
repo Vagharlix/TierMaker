@@ -56,9 +56,29 @@ async function exportPng() {
   }
 }
 
-const exportItems = computed<DropdownMenuItem[]>(() => [
-  { label: 'File to edit later (.json)', icon: 'i-lucide-file-json', onSelect: () => downloadListJson(store.list) },
-  { label: 'Spreadsheet (.csv)', icon: 'i-lucide-sheet', onSelect: () => downloadListCsv(store.list) },
+/**
+ * Sharing stays simple (no account, no server storage): a file to send. The .json file is the
+ * tierlist itself, which the friend opens with "Import file"; the image is for showing it.
+ */
+const shareItems = computed<DropdownMenuItem[][]>(() => [
+  [
+    {
+      label: 'Tierlist file (.json)',
+      description: 'To send: your friend opens it with Import file, in My tierlists, and can edit it.',
+      icon: 'i-lucide-file-json',
+      onSelect: () => downloadListJson(store.list),
+    },
+    {
+      label: 'Image (.png)',
+      description: 'To post or send as a picture.',
+      icon: 'i-lucide-image',
+      disabled: !store.list.tiers.length,
+      onSelect: () => void exportPng(),
+    },
+  ],
+  [
+    { label: 'Spreadsheet (.csv)', icon: 'i-lucide-sheet', onSelect: () => downloadListCsv(store.list) },
+  ],
 ])
 </script>
 
@@ -127,12 +147,10 @@ const exportItems = computed<DropdownMenuItem[]>(() => [
 
           <div class="ml-auto flex flex-wrap items-center gap-2">
             <USwitch v-model="includeUnranked" label="Include unranked" size="sm" />
-            <UFieldGroup>
-              <UButton icon="i-lucide-image-down" label="Export PNG" :loading="exporting" :disabled="!store.list.tiers.length" @click="exportPng" />
-              <UDropdownMenu :items="exportItems" :content="{ align: 'end' }">
-                <UButton icon="i-lucide-chevron-down" aria-label="More export formats" />
-              </UDropdownMenu>
-            </UFieldGroup>
+            <UButton icon="i-lucide-image-down" label="Export image" :loading="exporting" :disabled="!store.list.tiers.length" @click="exportPng" />
+            <UDropdownMenu :items="shareItems" :content="{ align: 'end' }" :ui="{ content: 'w-80', itemDescription: 'whitespace-normal' }">
+              <UButton icon="i-lucide-share-2" label="Share" trailing-icon="i-lucide-chevron-down" color="neutral" variant="outline" />
+            </UDropdownMenu>
           </div>
         </div>
 

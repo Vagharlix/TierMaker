@@ -149,9 +149,11 @@ Pièges connus :
 
 **Fait (phase 1)** : persistance IndexedDB (Dexie) avec sauvegarde auto, bibliothèque de listes, export / import JSON avec validation et réparation, page About ; recherche AniList + RanobeDB + MangaUpdates sans doublon (ids croisés puis titres normalisés + année ±3), aperçu avec résumé, ajout par bouton, clavier ou glisser ; import AniList par pseudo et MAL par XML (Unranked par défaut, ou par score) ; export CSV ; README au format des autres projets, `docs/deployment.md` (Caddy), `docs/development.md`.
 
-**Dernière version publiée : 0.1.1** (5 déc. 2026, PR n° 4 : revue d'import qui nomme toutes les œuvres écartées ; 0.1.0 = PR n° 1) : release GitHub `vX.Y.Z` et image `ghcr.io/vagharlix/tiermaker` (`X.Y.Z`, `X.Y`, `latest` ; amd64 + arm64), **publique** (`docker pull` sans connexion vérifié). Si les captures changent, relancer `scripts/readme-screens.mjs`.
+**Dernière version publiée : 0.2.0** (10 déc. 2026, PR n° 8 : Kitsu + MangaUpdates, site PC uniquement avec colonne latérale, rangs déplaçables, ajout manuel, menu Share ; 0.1.1 = PR n° 4, 0.1.0 = PR n° 1) : release GitHub `vX.Y.Z` et image `ghcr.io/vagharlix/tiermaker` (`X.Y.Z`, `X.Y`, `latest` ; amd64 + arm64), **publique** (`docker pull` sans connexion vérifié). Si les captures changent, relancer `scripts/readme-screens.mjs`.
 
-**Phase 2** : ajout manuel d'un élément, lien de partage, import Kitsu / MangaUpdates, nouvel essai WLNUpdates, import MAL par pseudo (optionnel).
+**Fait (phase 2, 0.2.0)** : Kitsu (recherche anime, repli des imports MAL par id MAL) et MangaUpdates (manga / manhwa, repli par titre exact) ; site **PC uniquement** (colonne latérale fixe : recherche, aperçu, Unranked) ; rangs déplaçables par poignée ; ajout manuel en dernier recours ; partage = fichier .json (menu Share, import par dépôt sur la bibliothèque) + image.
+
+**Écarté (décisions du 10 déc. 2026)** : import MAL par pseudo (seulement les exports), WLNUpdates (HTTP 500), lien de partage (un fichier suffit), téléphones.
 
 ---
 
