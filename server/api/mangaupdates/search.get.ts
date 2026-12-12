@@ -20,6 +20,6 @@ const searchSeries = defineCachedFunction(async (category: MuSearchCategory, q: 
  */
 export default defineEventHandler((event) => {
   const raw = getQuery(event).category
-  const category: MuSearchCategory = typeof raw === 'string' && raw in MU_TYPES ? raw as MuSearchCategory : 'novel'
+  const category: MuSearchCategory = typeof raw === 'string' && Object.hasOwn(MU_TYPES, raw) ? raw as MuSearchCategory : 'novel'
   return searchSeries(category, searchTerm(event))
 })

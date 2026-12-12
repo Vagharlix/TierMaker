@@ -4,7 +4,11 @@
  */
 import { z } from 'zod'
 import type { TierList } from '../types/tierlist'
-import { isDataCover } from '../utils/images'
+import { isDataCover, isProxyAllowed } from '../utils/images'
+
+// No `new Function`: the Content-Security-Policy forbids it, and Zod would try it once (and log a
+// violation) before falling back to this mode anyway.
+z.config({ jitless: true })
 
 export const CATEGORIES = ['anime', 'manga', 'manhwa', 'novel'] as const
 export const PROVIDERS = ['anilist', 'mal', 'mangaupdates', 'ranobedb', 'kitsu', 'custom'] as const
@@ -22,18 +26,13 @@ export const LIMITS = {
 const text = (max = LIMITS.text) => z.string().max(max)
 const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i).transform(value => value.toLowerCase())
 /**
- * Covers are only ever loaded over HTTPS, or are small images added by hand (data URLs); anything
- * else is dropped (the card shows its title).
+ * Covers come from the known image hosts (HTTPS), or are small images added by hand (data URLs).
+ * Anything else is dropped (the card shows its title): a cover from another site would tell that
+ * site the IP address of whoever opens a shared file, and the Content-Security-Policy blocks it.
  */
 const coverUrl = z.string().transform((value) => {
   if (isDataCover(value)) return value
-  if (value.length > 2000) return ''
-  try {
-    return new URL(value).protocol === 'https:' ? value : ''
-  }
-  catch {
-    return ''
-  }
+  return value.length <= 2000 && isProxyAllowed(value) ? value : ''
 })
 
 const externalRef = z.object({

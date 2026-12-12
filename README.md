@@ -34,10 +34,10 @@
 TierMaker is a website you run yourself, from one Docker image (`linux/amd64` and `linux/arm64`, so a Raspberry Pi works too):
 
 ```bash
-docker run -d --name tiermaker -p 3000:3000 -v tiermaker-data:/app/.data --restart unless-stopped ghcr.io/vagharlix/tiermaker:latest
+docker run -d --name tiermaker -p 127.0.0.1:3000:3000 -v tiermaker-data:/app/.data --restart unless-stopped ghcr.io/vagharlix/tiermaker:latest
 ```
 
-Then open http://localhost:3000. To update, pull the new image and recreate the container: the lists live in each visitor's browser, the volume only keeps a cache of cover images.
+Then open http://localhost:3000. To update, pull the new image and recreate the container: the lists live in each visitor's browser, the volume only keeps a cache of cover images. `127.0.0.1:` keeps the site on this computer; Docker would otherwise open the port to the whole network, past the firewall.
 
 To put it online with HTTPS behind Caddy, see [Deployment](docs/deployment.md).
 

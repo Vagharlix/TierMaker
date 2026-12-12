@@ -1,11 +1,12 @@
 import { z } from 'zod'
-import { isProxyAllowed } from '#shared/utils/images'
+import { noteImageCached } from '../utils/imageCache'
 import type { CachedImageMeta } from '../utils/imageProxy'
 import {
   CACHE_MAX_AGE_SECONDS,
   MAX_IMAGE_BYTES,
   UPSTREAM_TIMEOUT_MS,
   cacheKey,
+  canonicalImageUrl,
   normaliseContentType,
 } from '../utils/imageProxy'
 
@@ -51,13 +52,31 @@ async function fetchUpstream(url: string): Promise<FetchedImage> {
   return { body, contentType }
 }
 
+/** Fetch an image and keep it on disk. A failed write (disk full…) does not fail the request. */
+async function fetchAndStore(url: string, key: string): Promise<FetchedImage> {
+  const image = await fetchUpstream(url)
+  try {
+    const storage = useStorage('img-cache')
+    await storage.setItemRaw(`${key}.bin`, image.body)
+    await storage.setItem(`${key}.json`, {
+      contentType: image.contentType,
+      fetchedAt: new Date().toISOString(),
+    } satisfies CachedImageMeta)
+    noteImageCached(image.body.byteLength)
+  }
+  catch (error) {
+    console.error('[img-cache] write failed', error)
+  }
+  return image
+}
+
 export default defineEventHandler(async (event) => {
   const parsed = querySchema.safeParse(getQuery(event))
   if (!parsed.success) {
     throw createError({ statusCode: 400, statusMessage: 'Missing or invalid "url" parameter' })
   }
-  const { url } = parsed.data
-  if (!isProxyAllowed(url)) {
+  const url = canonicalImageUrl(parsed.data.url)
+  if (!url) {
     throw createError({ statusCode: 403, statusMessage: 'Image host not allowed' })
   }
 
@@ -74,15 +93,12 @@ export default defineEventHandler(async (event) => {
   if (!image) {
     let pending = inFlight.get(key)
     if (!pending) {
-      pending = fetchUpstream(url).finally(() => inFlight.delete(key))
+      // Only requests that make us call a CDN count here: cached covers are cheap to serve.
+      limitRate(event, 'imageFetch')
+      pending = fetchAndStore(url, key).finally(() => inFlight.delete(key))
       inFlight.set(key, pending)
     }
     image = await pending
-    await storage.setItemRaw(`${key}.bin`, image.body)
-    await storage.setItem(`${key}.json`, {
-      contentType: image.contentType,
-      fetchedAt: new Date().toISOString(),
-    } satisfies CachedImageMeta)
   }
 
   setResponseHeaders(event, {

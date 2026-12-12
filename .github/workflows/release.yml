@@ -13,7 +13,12 @@ name: Release
 #    seulement construite.
 # Sur une PR qui touche ce workflow ou le Dockerfile : tout est construit, rien
 # n'est publié.
+# Le 3 de chaque mois, l'image de la dernière version est reconstruite (Node et
+# Debian à jour) et republiée sous les mêmes tags, sans nouvelle release GitHub.
 on:
+  schedule:
+    - cron: '17 4 3 * *'
+
   workflow_dispatch:
     inputs:
       release:
@@ -47,6 +52,7 @@ jobs:
       publish: ${{ steps.plan.outputs.publish }}
       prerelease: ${{ steps.plan.outputs.prerelease }}
       skip: ${{ steps.plan.outputs.skip }}
+      rebuild: ${{ steps.plan.outputs.rebuild }}
     steps:
       - uses: actions/checkout@v5
 
@@ -61,7 +67,13 @@ jobs:
           TAG=""
           PUBLISH=false
           SKIP=false
-          if [ "$EVENT" = workflow_dispatch ]; then
+          REBUILD=false
+          if [ "$EVENT" = schedule ]; then
+            # Reconstruction mensuelle : la dernière version stable publiée.
+            TAG=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+            if [ -n "$TAG" ]; then REBUILD=true; else SKIP=true; fi
+          elif [ "$EVENT" = workflow_dispatch ]; then
             TAG="$INPUT_RELEASE"
           elif [ "$EVENT" = push ] && [ "$REF_TYPE" = tag ]; then
             TAG="$REF_NAME"
@@ -90,6 +102,7 @@ jobs:
             echo "publish=$PUBLISH"
             echo "prerelease=$PRE"
             echo "skip=$SKIP"
+            echo "rebuild=$REBUILD"
           } >> "$GITHUB_OUTPUT"
           echo "Tag : ${TAG:-aucun (construction seule)} · version $VERSION · publication $PUBLISH"
 
@@ -101,6 +114,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Reconstruction mensuelle : le code de la version publiée, pas celui de dev.
+          ref: ${{ needs.plan.outputs.rebuild == 'true' && needs.plan.outputs.tag || '' }}
 
       # GHCR veut un nom d'image en minuscules.
       - name: Image name
@@ -141,6 +157,9 @@ jobs:
           push: ${{ needs.plan.outputs.publish == 'true' && github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Toujours la dernière image de base ; sans cache pour la reconstruction mensuelle.
+          pull: true
+          no-cache: ${{ needs.plan.outputs.rebuild == 'true' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -148,7 +167,7 @@ jobs:
   release:
     name: Publish release
     needs: [plan, image]
-    if: needs.plan.outputs.publish == 'true' && github.event_name != 'pull_request' && needs.image.result == 'success'
+    if: needs.plan.outputs.publish == 'true' && needs.plan.outputs.rebuild != 'true' && github.event_name != 'pull_request' && needs.image.result == 'success'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5

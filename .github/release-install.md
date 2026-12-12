@@ -3,7 +3,7 @@
 The app is a Docker image for `linux/amd64` and `linux/arm64`:
 
 ```bash
-docker run -d --name tiermaker -p 3000:3000 -v tiermaker-data:/app/.data --restart unless-stopped ghcr.io/vagharlix/tiermaker:{{VERSION}}
+docker run -d --name tiermaker -p 127.0.0.1:3000:3000 -v tiermaker-data:/app/.data --restart unless-stopped ghcr.io/vagharlix/tiermaker:{{VERSION}}
 ```
 
 Then open http://localhost:3000. To update, pull the new tag and recreate the container: lists live in each visitor's browser, the volume only holds the cover image cache.

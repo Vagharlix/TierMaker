@@ -24,7 +24,7 @@ export async function fetchRoute<T>(path: string, query: Record<string, string> 
     if (signal?.aborted) throw error
     const status = (error as { statusCode?: number }).statusCode ?? 0
     const retryAfter = (error as { data?: { data?: { retryAfter?: number } } }).data?.data?.retryAfter
-    throw new SourceError(status === 503 ? 'Busy' : `Error ${status || 'network'}`, status, retryAfter)
+    throw new SourceError(status === 503 || status === 429 ? 'Busy' : `Error ${status || 'network'}`, status, retryAfter)
   }
 }
 

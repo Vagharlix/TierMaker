@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { isProxyAllowed } from '#shared/utils/images'
 
 /** Raster formats only: an SVG served from our origin could run scripts. */
 export const ALLOWED_IMAGE_TYPES: readonly string[] = [
@@ -26,4 +27,15 @@ export function cacheKey(url: string): string {
 export interface CachedImageMeta {
   contentType: string
   fetchedAt: string
+}
+
+/**
+ * The URL `/api/img` fetches and caches for `raw`, or null when it may not fetch it. The query
+ * string and fragment are dropped: the image CDNs ignore them, and each variant would otherwise be
+ * one more copy of the same image on disk. The URL parser lower-cases the host.
+ */
+export function canonicalImageUrl(raw: string): string | null {
+  if (!isProxyAllowed(raw)) return null
+  const url = new URL(raw)
+  return `${url.origin}${url.pathname}`
 }

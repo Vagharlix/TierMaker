@@ -4,7 +4,9 @@ services:
     image: tiermaker:latest
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      # This machine only: Docker opens published ports past the firewall. Remove "127.0.0.1:" to
+      # open the site to the local network.
+      - "127.0.0.1:3000:3000"
     volumes:
       # Keeps the cover image cache across restarts and upgrades.
       - img-cache:/app/.data

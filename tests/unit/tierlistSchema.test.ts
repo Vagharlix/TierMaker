@@ -49,6 +49,23 @@ describe('parseTierList', () => {
     expect(result.ok && result.list.items[a]!.media.coverUrl).toBe('')
   })
 
+  it('keeps covers from the known image hosts only', () => {
+    const { list, a } = validList()
+    const covers = {
+      'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1.png': true,
+      'https://media.kitsu.app/anime/1/poster_image/small.jpeg': true,
+      'https://tracker.example.com/pixel.png': false,
+      'https://s4.anilist.co.example.com/a.png': false,
+      'https://s4.anilist.co:8443/a.png': false,
+    }
+    for (const [url, kept] of Object.entries(covers)) {
+      const data = JSON.parse(JSON.stringify(list))
+      data.items[a].media.coverUrl = url
+      const result = parseTierList(data)
+      expect(result.ok && result.list.items[a]!.media.coverUrl, url).toBe(kept ? url : '')
+    }
+  })
+
   it('repairs placements: unknown ids, duplicates and orphans', () => {
     const { list, a, b } = validList()
     const data = JSON.parse(JSON.stringify(list))
