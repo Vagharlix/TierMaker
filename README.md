@@ -83,7 +83,7 @@ Type your AniList username (public lists, no sign-in) or choose the export file 
 No link to create and no account: *Share* downloads a file to send.
 
 - **Tierlist file (.json)**: your friend opens it with *Import file* in *My tierlists* (or drops it on that page) and gets the whole list, to look at or rank their own way. It is also how you keep a copy or move a list to another browser.
-- **Image (.png)** to post anywhere, with or without the *Unranked* row (*Export image*).
+- **Image** to post anywhere, with or without the *Unranked* row (*Export image*). It is a PNG, or a JPEG about 5 times lighter when the PNG would weigh over 8 MB (a 1,000-cover list: 8 MB instead of 44 MB). *Share* offers both formats if you want one in particular.
 - **Spreadsheet (.csv)** with tiers, ranks, titles and ids.
 
 ### Your lists stay with you

@@ -1,6 +1,6 @@
 import type { TierList } from '#shared/types/tierlist'
 import { listToCsv } from './exportCsv'
-import { downloadBlob, fileNameFor } from './exportPng'
+import { downloadBlob, fileNameFor } from './exportImage'
 
 /** The JSON file is the list itself (see shared/schemas/tierlist.ts), so it can be imported back. */
 export function listToJson(list: TierList): string {

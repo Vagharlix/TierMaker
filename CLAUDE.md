@@ -76,7 +76,9 @@ TierMaker/
 │       ├── import/sources.ts   # MediaListCollection par blocs de 500 ; export MAL : AniList (idMal_in par 50, attente auto
 │       │                       #   sur 429), puis Kitsu par id MAL, puis MangaUpdates par titre exact (manga)
 │       ├── tierlistOps.ts      # opérations PURES sur une TierList (testées) : déplacer, ajouter, dédoublonner…
-│       ├── exportPng.ts        # export PNG sur canvas 2D (computeExportLayout / wrapText testés)
+│       ├── exportImage.ts      # export image sur canvas 2D : PNG, ou JPEG (qualité 0,9) si le PNG dépasse 8 Mo
+│       │                       #   (format « auto » du bouton ; Share propose les deux) ; computeExportLayout,
+│       │                       #   wrapText, encodeExport, formatBytes testés
 │       ├── dragOptions.ts      # options SortableJS partagées (forceFallback, délai tactile…)
 │       ├── tierPresets.ts      # tiers par défaut, palette, tailles de couverture, libellés de catégories
 │       ├── providers.ts        # noms des sources et liens vers leurs pages
@@ -144,7 +146,7 @@ Pièges connus :
 3. Chaque fonctionnalité visible a son raccourci ou son alternative au clavier ; les déplacements sont annoncés (`store.announcement`).
 4. Toute logique non triviale va dans une fonction pure testée (`app/utils/*`, `shared/utils/*`) ; les composants restent minces.
 5. Avant de pousser : `pnpm lint && pnpm typecheck && pnpm test`, et `pnpm test:e2e` si l'éditeur ou l'export changent.
-6. Crédits : AniList, MangaUpdates, RanobeDB (ODbL, non commercial) et MyAnimeList doivent rester crédités (export PNG + page About).
+6. Crédits : AniList, MangaUpdates, RanobeDB (ODbL, non commercial) et MyAnimeList doivent rester crédités (export image + page About).
 7. Git : branche `claude/*` → PR vers `dev` → CI verte (`checks` + `e2e`) → Claude merge en squash (`gh api -X PUT repos/Vagharlix/TierMaker/pulls/N/merge -f merge_method=squash`), titre au format des commits conventionnels suivi de « (#N) ». Si la PR publie une version, suivre le workflow `release` jusqu'au bout.
 
 ---
@@ -155,11 +157,13 @@ Pièges connus :
 
 **Fait (phase 1)** : persistance IndexedDB (Dexie) avec sauvegarde auto, bibliothèque de listes, export / import JSON avec validation et réparation, page About ; recherche AniList + RanobeDB + MangaUpdates sans doublon (ids croisés puis titres normalisés + année ±3), aperçu avec résumé, ajout par bouton, clavier ou glisser ; import AniList par pseudo et MAL par XML (Unranked par défaut, ou par score) ; export CSV ; README au format des autres projets, `docs/deployment.md` (Caddy), `docs/development.md`.
 
-**Dernière version publiée : 0.2.2** (12 déc. 2026 : limites adaptées aux grosses listes ; 0.2.1 = PR n° 9, correctifs de sécurité pour un hébergement continu ; 0.2.0 = PR n° 8 : Kitsu + MangaUpdates, site PC uniquement, rangs déplaçables, ajout manuel, menu Share ; 0.1.1 = PR n° 4, 0.1.0 = PR n° 1) : release GitHub `vX.Y.Z` et image `ghcr.io/vagharlix/tiermaker` (`X.Y.Z`, `X.Y`, `latest` ; amd64 + arm64), **publique** (`docker pull` sans connexion vérifié). Si les captures changent, relancer `scripts/readme-screens.mjs`.
+**Dernière version publiée : 0.3.0** (12 déc. 2026 : export JPEG plus léger pour les grosses listes ; 0.2.2 = PR n° 10, limites adaptées aux grosses listes ; 0.2.1 = PR n° 9, correctifs de sécurité pour un hébergement continu ; 0.2.0 = PR n° 8 : Kitsu + MangaUpdates, site PC uniquement, rangs déplaçables, ajout manuel, menu Share ; 0.1.1 = PR n° 4, 0.1.0 = PR n° 1) : release GitHub `vX.Y.Z` et image `ghcr.io/vagharlix/tiermaker` (`X.Y.Z`, `X.Y`, `latest` ; amd64 + arm64), **publique** (`docker pull` sans connexion vérifié). Si les captures changent, relancer `scripts/readme-screens.mjs`.
 
 **Fait (phase 2, 0.2.0)** : Kitsu (recherche anime, repli des imports MAL par id MAL) et MangaUpdates (manga / manhwa, repli par titre exact) ; site **PC uniquement** (colonne latérale fixe : recherche, aperçu, Unranked) ; rangs déplaçables par poignée ; ajout manuel en dernier recours ; partage = fichier .json (menu Share, import par dépôt sur la bibliothèque) + image.
 
 **Fait (0.2.1, audit de sécurité du 12 déc. 2026)** : cache d'images plafonné (`NUXT_IMAGE_CACHE_MAX_MB`, 1 Go) et sans doublons de query string ; cache des recherches en LRU ; limites de requêtes par visiteur ; en-têtes de sécurité (CSP…) + HSTS dans le Caddyfile ; couvertures des fichiers importées filtrées ; port 3000 publié sur 127.0.0.1 dans les exemples ; `mem_limit` dans `deploy/compose.yaml` ; reconstruction mensuelle de l'image. Reste chez l'hébergeur : `docker compose pull` chaque mois (cron dans `docs/deployment.md`).
+
+**Fait (0.3.0)** : export JPEG (1 000 couvertures : 7,9 Mo au lieu de 44 Mo en PNG) ; le bouton *Export image* choisit seul (PNG jusqu'à 8 Mo, sinon JPEG, avec un toast qui le dit) et compte les couvertures chargées à partir de 50. La durée d'un gros export vient du téléchargement des couvertures : 8 ou 16 à la fois, c'est pareil (mesuré).
 
 **Écarté (décisions du 10 déc. 2026)** : import MAL par pseudo (seulement les exports), WLNUpdates (HTTP 500), lien de partage (un fichier suffit), téléphones.
 
