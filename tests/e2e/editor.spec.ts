@@ -158,6 +158,37 @@ test('exports a PNG with the covers drawn on it', async ({ page }) => {
   expect(pixel).toEqual(COVER_RGB)
 })
 
+test('exports a lighter JPEG from the Share menu', async ({ page }) => {
+  await openSample(page)
+  const [first] = await itemIds(unranked(page))
+  await page.locator(`[data-item-id="${first}"]`).focus()
+  await page.keyboard.press('1')
+
+  await page.getByRole('button', { name: 'Share' }).click()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('menuitem', { name: /Image, smaller file \(\.jpg\)/ }).click(),
+  ])
+  expect(download.suggestedFilename()).toBe('light-novels-sample.jpg')
+  const jpeg = await readFile((await download.path())!)
+  expect(jpeg.subarray(0, 3)).toEqual(Buffer.from([0xFF, 0xD8, 0xFF]))
+
+  // Same size as the PNG, and the first S cover is still there (JPEG is lossy: close enough).
+  const { width, height, pixel } = await page.evaluate(async (base64) => {
+    const image = new Image()
+    image.src = `data:image/jpeg;base64,${base64}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(image, 0, 0)
+    return { width: image.width, height: image.height, pixel: Array.from(ctx.getImageData((16 + 100 + 40) * 2, (60 + 30) * 2, 1, 1).data.slice(0, 3)) }
+  }, jpeg.toString('base64'))
+  expect({ width, height }).toEqual({ width: (32 + 100 + 5 * 80) * 2, height: 795 * 2 })
+  pixel.forEach((value, index) => expect(Math.abs(value - COVER_RGB[index]!)).toBeLessThanOrEqual(8))
+})
+
 test('draws a placeholder and warns when a cover cannot be loaded', async ({ page }) => {
   await page.unrouteAll()
   await routeCovers(page, ['i409427.png'])

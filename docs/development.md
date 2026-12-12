@@ -9,7 +9,7 @@ TierMaker/
 │   ├── components/        tiers and covers, search, import, library cards
 │   ├── stores/            the open tierlist: moves, autosave, announcements for screen readers
 │   └── utils/             pure, tested logic: list operations, search merge, import plan,
-│                          PNG / CSV export; IndexedDB storage (Dexie)
+│                          image (PNG / JPEG) and CSV export; IndexedDB storage (Dexie)
 ├── shared/                types, the list schema (Zod) and helpers used by app and server
 ├── server/                Nitro routes: cover proxy, MangaUpdates and RanobeDB search and details
 ├── tests/

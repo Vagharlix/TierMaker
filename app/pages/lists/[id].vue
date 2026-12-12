@@ -2,13 +2,15 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { ItemSize, TitleLanguage } from '#shared/types/tierlist'
 import { downloadListCsv, downloadListJson } from '~/utils/exportFile'
-import { downloadBlob, exportTierListPng, fileNameFor } from '~/utils/exportPng'
+import type { ExportFormat } from '~/utils/exportImage'
+import { downloadBlob, exportTierListImage, FILE_EXTENSIONS, fileNameFor, formatBytes } from '~/utils/exportImage'
 import { CATEGORY_LABELS } from '~/utils/tierPresets'
 
 const route = useRoute()
 const store = useTierlistStore()
 const toast = useToast()
 const exporting = ref(false)
+const exportProgress = ref<{ loaded: number, total: number } | null>(null)
 const includeUnranked = ref(false)
 const importOpen = ref(false)
 
@@ -35,11 +37,32 @@ const saveLabel = computed(() => ({
   error: 'Not saved',
 })[store.saveState])
 
-async function exportPng() {
+/** Big lists take a while to load their covers: the button counts them. */
+const exportLabel = computed(() => {
+  const progress = exportProgress.value
+  if (!exporting.value || !progress || progress.total < 50) return 'Export image'
+  return `Loading covers ${progress.loaded.toLocaleString('en')} / ${progress.total.toLocaleString('en')}`
+})
+
+async function exportImage(format: ExportFormat = 'auto') {
+  if (exporting.value) return
   exporting.value = true
+  exportProgress.value = null
   try {
-    const result = await exportTierListPng(store.list, { includeUnranked: includeUnranked.value })
-    downloadBlob(result.blob, fileNameFor(store.list.title, 'png'))
+    const result = await exportTierListImage(store.list, {
+      format,
+      includeUnranked: includeUnranked.value,
+      onProgress: (loaded, total) => { exportProgress.value = { loaded, total } },
+    })
+    downloadBlob(result.blob, fileNameFor(store.list.title, FILE_EXTENSIONS[result.format]))
+    if (result.pngBytes) {
+      toast.add({
+        title: `Saved as JPEG (${formatBytes(result.blob.size)})`,
+        description: `A PNG of this list would weigh ${formatBytes(result.pngBytes)}. For the PNG anyway: Share, then Image (.png).`,
+        color: 'info',
+        icon: 'i-lucide-image-down',
+      })
+    }
     if (result.missingCovers) {
       toast.add({
         title: `${result.missingCovers} cover${result.missingCovers > 1 ? 's' : ''} could not be loaded`,
@@ -53,6 +76,7 @@ async function exportPng() {
   }
   finally {
     exporting.value = false
+    exportProgress.value = null
   }
 }
 
@@ -70,10 +94,17 @@ const shareItems = computed<DropdownMenuItem[][]>(() => [
     },
     {
       label: 'Image (.png)',
-      description: 'To post or send as a picture.',
+      description: 'To post or send as a picture. Every pixel kept, but heavy for a big list.',
       icon: 'i-lucide-image',
-      disabled: !store.list.tiers.length,
-      onSelect: () => void exportPng(),
+      disabled: !store.list.tiers.length || exporting.value,
+      onSelect: () => void exportImage('png'),
+    },
+    {
+      label: 'Image, smaller file (.jpg)',
+      description: 'About 5 times lighter, nearly the same look: for big lists and chat apps.',
+      icon: 'i-lucide-image-minus',
+      disabled: !store.list.tiers.length || exporting.value,
+      onSelect: () => void exportImage('jpeg'),
     },
   ],
   [
@@ -147,7 +178,7 @@ const shareItems = computed<DropdownMenuItem[][]>(() => [
 
           <div class="ml-auto flex flex-wrap items-center gap-2">
             <USwitch v-model="includeUnranked" label="Include unranked" size="sm" />
-            <UButton icon="i-lucide-image-down" label="Export image" :loading="exporting" :disabled="!store.list.tiers.length" @click="exportPng" />
+            <UButton icon="i-lucide-image-down" :label="exportLabel" :loading="exporting" :disabled="!store.list.tiers.length" title="PNG, or a lighter JPEG when the PNG would weigh over 8 MB" @click="exportImage()" />
             <UDropdownMenu :items="shareItems" :content="{ align: 'end' }" :ui="{ content: 'w-80', itemDescription: 'whitespace-normal' }">
               <UButton icon="i-lucide-share-2" label="Share" trailing-icon="i-lucide-chevron-down" color="neutral" variant="outline" />
             </UDropdownMenu>

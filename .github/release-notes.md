@@ -1,6 +1,10 @@
-Big lists and the request limits of 0.2.1. Tested with MyAnimeList exports of 1,000 anime and 1,000 manga: each is read in about 4 s and added in about 4 s without reaching a limit, and the PNG export of the 1,000 anime draws every cover.
+A lighter image export for big lists. Tested with a list of 1,000 anime: the image weighs 7.9 MB as a JPEG instead of 44 MB as a PNG, with every cover drawn.
+
+### Added
+
+- *Share* offers the image in two formats: **Image (.png)**, every pixel kept, and **Image, smaller file (.jpg)**, about 5 times lighter and nearly the same look, for big lists and chat apps with an upload limit (Discord: 10 MB).
 
 ### Changed
 
-- Covers already in the server's cache no longer count toward a visitor's request limits, and a visitor may fetch 2,000 uncached covers at once (then 300 a minute). The PNG export of a very big list gets every cover.
-- A MyAnimeList manga import looks up to 200 missing works on MangaUpdates (25 before). When the server asks to slow down, the import waits and shows how long instead of giving up.
+- *Export image* picks the format by itself: a PNG, unless it would weigh over 8 MB; then a JPEG, and a message gives both sizes.
+- While a big list loads its covers for the export, the button counts them (for example "Loading covers 420 / 1,000").

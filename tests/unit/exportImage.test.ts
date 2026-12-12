@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeExportLayout, fileNameFor, wrapText } from '../../app/utils/exportPng'
+import { AUTO_PNG_MAX_BYTES, computeExportLayout, encodeExport, fileNameFor, formatBytes, JPEG_QUALITY, wrapText } from '../../app/utils/exportImage'
 import { addMedia, createTierList, moveItem } from '../../app/utils/tierlistOps'
 import { media } from './fixtures'
 
@@ -71,5 +71,56 @@ describe('fileNameFor', () => {
     expect(fileNameFor('Light novels (sample)', 'png')).toBe('light-novels-sample.png')
     expect(fileNameFor('Café — 2026!', 'json')).toBe('cafe-2026.json')
     expect(fileNameFor('狼と香辛料', 'png')).toBe('tierlist.png')
+  })
+})
+
+describe('encodeExport', () => {
+  /** A fake canvas encoder: the PNG and the JPEG weigh what the test says. */
+  function encoder(pngBytes: number, jpegBytes: number) {
+    const calls: [string, number | undefined][] = []
+    const encode = async (type: string, quality?: number) => {
+      calls.push([type, quality])
+      return new Blob([new Uint8Array(type === 'image/png' ? pngBytes : jpegBytes)], { type })
+    }
+    return { encode, calls }
+  }
+
+  it('keeps the PNG of a normal list', async () => {
+    const { encode, calls } = encoder(3_000_000, 600_000)
+    const result = await encodeExport(encode, 'auto')
+    expect(result.format).toBe('png')
+    expect(result.pngBytes).toBeUndefined()
+    expect(calls).toEqual([['image/png', undefined]])
+  })
+
+  it('switches to JPEG when the PNG would be too heavy, and says how heavy', async () => {
+    const { encode, calls } = encoder(AUTO_PNG_MAX_BYTES + 1, 1_500_000)
+    const result = await encodeExport(encode, 'auto')
+    expect(result).toMatchObject({ format: 'jpeg', pngBytes: AUTO_PNG_MAX_BYTES + 1 })
+    expect(result.blob.type).toBe('image/jpeg')
+    expect(calls).toEqual([['image/png', undefined], ['image/jpeg', JPEG_QUALITY]])
+  })
+
+  it('keeps the PNG if the JPEG is not lighter', async () => {
+    const { encode } = encoder(AUTO_PNG_MAX_BYTES + 1, AUTO_PNG_MAX_BYTES + 2)
+    expect((await encodeExport(encode, 'auto')).format).toBe('png')
+  })
+
+  it('obeys an explicit format, however heavy', async () => {
+    const png = encoder(50_000_000, 8_000_000)
+    expect((await encodeExport(png.encode, 'png')).format).toBe('png')
+    expect(png.calls).toHaveLength(1)
+    const jpeg = encoder(50_000_000, 8_000_000)
+    expect((await encodeExport(jpeg.encode, 'jpeg')).format).toBe('jpeg')
+    expect(jpeg.calls).toEqual([['image/jpeg', JPEG_QUALITY]])
+  })
+})
+
+describe('formatBytes', () => {
+  it('rounds to a readable size', () => {
+    expect(formatBytes(120)).toBe('1 KB')
+    expect(formatBytes(820_400)).toBe('820 KB')
+    expect(formatBytes(7_900_000)).toBe('7.9 MB')
+    expect(formatBytes(44_446_348)).toBe('44 MB')
   })
 })

@@ -1,7 +1,7 @@
 /**
- * PNG export drawn by hand on a 2D canvas. Libraries that screenshot the DOM (html2canvas,
- * html-to-image) choke on cross-origin images and web fonts; drawing ourselves keeps the output
- * predictable and lets us check every image is CORS-clean before it reaches the canvas.
+ * Image export (PNG or JPEG) drawn by hand on a 2D canvas. Libraries that screenshot the DOM
+ * (html2canvas, html-to-image) choke on cross-origin images and web fonts; drawing ourselves keeps
+ * the output predictable and lets us check every image is CORS-clean before it reaches the canvas.
  */
 import type { TierItem, TierList } from '#shared/types/tierlist'
 import { coverSrc, isCanvasSafe } from '#shared/utils/images'
@@ -9,22 +9,61 @@ import { PROVIDER_NAMES } from './providers'
 import { ITEM_SIZES, readableTextColor } from './tierPresets'
 import { displayTitle } from './tierlistOps'
 
-export interface PngExportOptions {
+export type ImageFormat = 'png' | 'jpeg'
+/** `auto`: PNG, unless it would be heavier than `AUTO_PNG_MAX_BYTES` (big lists): then JPEG. */
+export type ExportFormat = ImageFormat | 'auto'
+
+export interface ImageExportOptions {
+  format?: ExportFormat
   /** Device pixels per CSS pixel. Lowered automatically for very tall lists. */
   scale?: number
   /** Covers per line. Default: the longest tier's length, between 5 and 10. */
   itemsPerRow?: number
   includeUnranked?: boolean
+  /** Called each time a cover is loaded (or given up on). */
+  onProgress?: (loaded: number, total: number) => void
   /** Injected in tests; defaults to loading the cover through `coverSrc` with CORS. */
   loadImage?: (coverUrl: string) => Promise<CanvasImageSource | null>
 }
 
-export interface PngExportResult {
+export interface ImageExportResult {
   blob: Blob
+  format: ImageFormat
   width: number
   height: number
   /** Covers drawn as a placeholder because they could not be loaded. */
   missingCovers: number
+  /** Set when `auto` chose JPEG: the size the PNG would have had. */
+  pngBytes?: number
+}
+
+/**
+ * Covers are photos: a PNG keeps every pixel but weighs about 5 times more than a JPEG of the
+ * same image (1,000 covers: 44 MB against 8 MB). Above this size, `auto` saves the JPEG, which
+ * also fits the upload limits of chat apps (Discord: 10 MB).
+ */
+export const AUTO_PNG_MAX_BYTES = 8 * 1024 * 1024
+/** High enough that tier labels and titles stay sharp. */
+export const JPEG_QUALITY = 0.9
+export const FILE_EXTENSIONS: Record<ImageFormat, string> = { png: 'png', jpeg: 'jpg' }
+
+/** Encodes the canvas in the asked format; `auto` tries PNG first (fast: about 1 s at most). */
+export async function encodeExport(
+  encode: (type: string, quality?: number) => Promise<Blob>,
+  format: ExportFormat,
+): Promise<{ blob: Blob, format: ImageFormat, pngBytes?: number }> {
+  if (format === 'jpeg') return { blob: await encode('image/jpeg', JPEG_QUALITY), format: 'jpeg' }
+  const png = await encode('image/png')
+  if (format === 'png' || png.size <= AUTO_PNG_MAX_BYTES) return { blob: png, format: 'png' }
+  const jpeg = await encode('image/jpeg', JPEG_QUALITY)
+  return jpeg.size < png.size ? { blob: jpeg, format: 'jpeg', pngBytes: png.size } : { blob: png, format: 'png' }
+}
+
+/** "820 KB", "7.9 MB", "44 MB". */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1000 * 1000) return `${Math.max(1, Math.round(bytes / 1000))} KB`
+  const mb = bytes / (1000 * 1000)
+  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`
 }
 
 const FONT = '"Inter Variable", ui-sans-serif, system-ui, sans-serif'
@@ -62,7 +101,7 @@ export interface ExportLayout {
 }
 
 /** Geometry of the image in CSS pixels; pure, so it is unit tested. */
-export function computeExportLayout(list: TierList, options: Pick<PngExportOptions, 'itemsPerRow' | 'includeUnranked'> = {}): ExportLayout {
+export function computeExportLayout(list: TierList, options: Pick<ImageExportOptions, 'itemsPerRow' | 'includeUnranked'> = {}): ExportLayout {
   const { width: itemWidth, height: itemHeight } = ITEM_SIZES[list.settings.itemSize]
   const resolve = (ids: string[]) => ids.map(id => list.items[id]).filter((item): item is TierItem => !!item)
 
@@ -189,13 +228,13 @@ function drawLines(ctx: CanvasRenderingContext2D, lines: string[], centerX: numb
   lines.forEach((line, index) => ctx.fillText(line, centerX, top + index * lineHeight))
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('The browser could not encode the PNG.')), 'image/png')
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('The browser could not encode the image.')), type, quality)
   })
 }
 
-export async function exportTierListPng(list: TierList, options: PngExportOptions = {}): Promise<PngExportResult> {
+export async function exportTierListImage(list: TierList, options: ImageExportOptions = {}): Promise<ImageExportResult> {
   const layout = computeExportLayout(list, options)
   const scale = Math.min(options.scale ?? 2, MAX_CANVAS_SIDE / layout.width, MAX_CANVAS_SIDE / layout.height)
   const { itemWidth, itemHeight, itemsPerRow } = layout
@@ -205,7 +244,14 @@ export async function exportTierListPng(list: TierList, options: PngExportOption
 
   const allItems = layout.rows.flatMap(row => row.items)
   const load = options.loadImage ?? loadCover
-  const images = await mapWithConcurrency(allItems, 8, item => load(item.media.coverUrl).catch(() => null))
+  let loaded = 0
+  options.onProgress?.(0, allItems.length)
+  // Loading 16 at a time instead of 8 changed nothing for 1,000 covers: the download is the limit.
+  const images = await mapWithConcurrency(allItems, 8, async (item) => {
+    const image = await load(item.media.coverUrl).catch(() => null)
+    options.onProgress?.(++loaded, allItems.length)
+    return image
+  })
   const imageByItem = new Map(allItems.map((item, index) => [item.id, images[index] ?? null]))
 
   const canvas = document.createElement('canvas')
@@ -279,9 +325,10 @@ export async function exportTierListPng(list: TierList, options: PngExportOption
   ctx.textAlign = 'right'
   ctx.fillText(layout.credits, layout.width - PADDING, footerY)
 
-  // toBlob() throws a SecurityError if a cross-origin image slipped through without CORS.
-  const blob = await canvasToBlob(canvas)
-  return { blob, width: canvas.width, height: canvas.height, missingCovers }
+  // The background is opaque, so JPEG loses nothing there. toBlob() throws a SecurityError if a
+  // cross-origin image slipped through without CORS.
+  const encoded = await encodeExport((type, quality) => canvasToBlob(canvas, type, quality), options.format ?? 'auto')
+  return { ...encoded, width: canvas.width, height: canvas.height, missingCovers }
 }
 
 export function downloadBlob(blob: Blob, filename: string) {
