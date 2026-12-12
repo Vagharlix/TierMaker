@@ -95,12 +95,17 @@ TierMaker/
 │   ├── schemas/tierlist.ts     # validation Zod + réparation (IndexedDB et fichiers importés)
 │   ├── types/search.ts         # SearchResult (MediaSummary + altTitles + details?), MediaDetails
 │   ├── utils/images.ts         # coverSrc() / isCanvasSafe() / liste blanche des CDN
-│   └── utils/text.ts           # plainText (HTML / Markdown → texte), normalizeTitle, stripFormatSuffix
+│   ├── utils/text.ts           # plainText (HTML / Markdown → texte), normalizeTitle, stripFormatSuffix
+│   └── utils/securityHeaders.ts  # CSP + en-têtes de sécurité (envoyés en prod via routeRules de nuxt.config)
 ├── server/
-│   ├── api/img.get.ts          # proxy d'images (liste blanche, 5 Mo, pas de redirection, cache disque 30 j)
-│   ├── api/mangaupdates/       # search.get.ts (?q=, romans seulement), series/[id].get.ts
+│   ├── api/img.get.ts          # proxy d'images (liste blanche, sans query string, 5 Mo, pas de redirection,
+│   │                           #   cache disque 30 j plafonné : imageCache.ts)
+│   ├── api/mangaupdates/       # search.get.ts (?q=, ?category=), series/[id].get.ts
 │   ├── api/ranobedb/           # search.get.ts (?q=), series/[id].get.ts (ids AniList / MAL, résumé)
-│   └── utils/                  # imageProxy, upstream (UA générique, timeout, budget/min par hôte),
+│   ├── middleware/rateLimit.ts # limites par visiteur sur /api/* (429 + Retry-After)
+│   └── utils/                  # imageProxy (canonicalImageUrl), imageCache (purge : plus de 30 j, puis les plus
+│                               #   anciennes au-delà du plafond), rateLimit (seau à jetons par IP, RATE_RULES),
+│                               #   upstream (UA générique, timeout, budget/min par hôte),
 │                               #   mangaupdates / ranobedb (mappers purs testés), searchQuery
 ├── tests/
 │   ├── unit/                   # Vitest (env node) ; sourceFixtures.json = vraies réponses MU / RanobeDB réduites
@@ -124,6 +129,7 @@ Pièges connus :
 - **Images** : toute couverture s'affiche avec `<CoverImage :url>` (jamais un `<img>` à la main) : même URL = même mode CORS partout. Le CDN d'AniList n'envoie `Access-Control-Allow-Origin` que si la requête porte une origine ; une couverture chargée une fois sans `crossorigin` (bibliothèque) était ensuite resservie depuis le cache à l'éditeur, bloquée, et l'export PNG perdait ses images. Les tests hermétiques ne reproduisent pas ce piège (les réponses routées ignorent le cache) : `E2E_LIVE=1` lance la variante sur les vrais CDN. Une image sans en-têtes CORS « tache » le canvas et casse l'export. Ajouter un CDN = l'ajouter à `PROXY_ALLOWED_HOSTS` (ou `DIRECT_CORS_HOSTS` s'il envoie `Access-Control-Allow-Origin`, à vérifier avec curl).
 - **Recherche** : AniList est appelé depuis le navigateur (CORS ouvert), MangaUpdates et RanobeDB via nos routes (pas de CORS chez eux ; `defineCachedFunction`, 1 h pour une recherche, 24 h pour une fiche). AniList n'expose pas `Retry-After` aux scripts : lire `X-RateLimit-Reset`. Les sources secondaires cherchent « large » : leurs résultats qui n'apportent pas une œuvre déjà trouvée ne sont gardés que s'ils contiennent tous les mots cherchés (`matchesTerms`). Un résultat glissé vers un tier arrive dans le `v-model` sous un id provisoire `result:…` (option `clone`) que `setContainerItems` remplace par un vrai item. Les détails RanobeDB (ids AniList / MAL) sont chargés après l'ajout et peuvent révéler un doublon, alors retiré.
 - **Import** : une liste AniList contient toutes les catégories d'un type (MANGA = manga + manhwa + romans) : `categoryOf` trie, `planImport` écarte les autres catégories (comptées par catégorie : `otherCategories`), les statuts décochés (« Planning » par défaut) et les œuvres déjà présentes. Rien ne disparaît sans être nommé dans la revue : clips musicaux et BD hors Asie de l'Est (`uncoveredReason`), œuvres absentes d'AniList (lien vers MAL). Un export MAL d'anime dans une liste manga est refusé avant toute requête. Testé sur de vrais exports MAL (338 anime, 68 manga) : 7 requêtes AniList, ~2 s.
+- **Sécurité (0.2.1)** : en production, chaque réponse porte une CSP (`shared/utils/securityHeaders.ts`). Un nouvel hôte appelé par le navigateur (API ou CDN d'images direct) doit y être ajouté, sinon il est bloqué en prod seulement (le serveur de dev n'envoie pas la CSP : lancer les E2E avec `E2E_PREVIEW=1` ou contre un build). Zod tourne en `jitless` (pas de `new Function`). Les couvertures d'une liste ne sont gardées que si `isProxyAllowed` (ou image intégrée). Limites par IP : `RATE_RULES` (`server/utils/rateLimit.ts`) ; l'IP vient de `X-Forwarded-For` seulement avec `NUXT_TRUST_PROXY=true` (derrière Caddy). Le cache des recherches (`cache`) est un LRU de 20 Mo (le stockage mémoire par défaut de Nitro ne purge jamais).
 - `crypto.randomUUID` n'existe pas hors contexte sécurisé (HTTP simple) : utiliser `newId()`.
 - Les items d'une liste sont un `Record` (sérialisable en JSON) : le `delete` dynamique y est voulu (règle ESLint désactivée localement).
 - Le stockage `img-cache` (fs, `./.data/img-cache`) est relatif au **répertoire courant** du serveur : `/app/.data` dans l'image (volume).
@@ -149,9 +155,11 @@ Pièges connus :
 
 **Fait (phase 1)** : persistance IndexedDB (Dexie) avec sauvegarde auto, bibliothèque de listes, export / import JSON avec validation et réparation, page About ; recherche AniList + RanobeDB + MangaUpdates sans doublon (ids croisés puis titres normalisés + année ±3), aperçu avec résumé, ajout par bouton, clavier ou glisser ; import AniList par pseudo et MAL par XML (Unranked par défaut, ou par score) ; export CSV ; README au format des autres projets, `docs/deployment.md` (Caddy), `docs/development.md`.
 
-**Dernière version publiée : 0.2.0** (10 déc. 2026, PR n° 8 : Kitsu + MangaUpdates, site PC uniquement avec colonne latérale, rangs déplaçables, ajout manuel, menu Share ; 0.1.1 = PR n° 4, 0.1.0 = PR n° 1) : release GitHub `vX.Y.Z` et image `ghcr.io/vagharlix/tiermaker` (`X.Y.Z`, `X.Y`, `latest` ; amd64 + arm64), **publique** (`docker pull` sans connexion vérifié). Si les captures changent, relancer `scripts/readme-screens.mjs`.
+**Dernière version publiée : 0.2.1** (12 déc. 2026 : correctifs de sécurité pour un hébergement continu ; 0.2.0 = PR n° 8 : Kitsu + MangaUpdates, site PC uniquement, rangs déplaçables, ajout manuel, menu Share ; 0.1.1 = PR n° 4, 0.1.0 = PR n° 1) : release GitHub `vX.Y.Z` et image `ghcr.io/vagharlix/tiermaker` (`X.Y.Z`, `X.Y`, `latest` ; amd64 + arm64), **publique** (`docker pull` sans connexion vérifié). Si les captures changent, relancer `scripts/readme-screens.mjs`.
 
 **Fait (phase 2, 0.2.0)** : Kitsu (recherche anime, repli des imports MAL par id MAL) et MangaUpdates (manga / manhwa, repli par titre exact) ; site **PC uniquement** (colonne latérale fixe : recherche, aperçu, Unranked) ; rangs déplaçables par poignée ; ajout manuel en dernier recours ; partage = fichier .json (menu Share, import par dépôt sur la bibliothèque) + image.
+
+**Fait (0.2.1, audit de sécurité du 12 déc. 2026)** : cache d'images plafonné (`NUXT_IMAGE_CACHE_MAX_MB`, 1 Go) et sans doublons de query string ; cache des recherches en LRU ; limites de requêtes par visiteur ; en-têtes de sécurité (CSP…) + HSTS dans le Caddyfile ; couvertures des fichiers importées filtrées ; port 3000 publié sur 127.0.0.1 dans les exemples ; `mem_limit` dans `deploy/compose.yaml` ; reconstruction mensuelle de l'image. Reste chez l'hébergeur : `docker compose pull` chaque mois (cron dans `docs/deployment.md`).
 
 **Écarté (décisions du 10 déc. 2026)** : import MAL par pseudo (seulement les exports), WLNUpdates (HTTP 500), lien de partage (un fichier suffit), téléphones.
 
@@ -159,4 +167,4 @@ Pièges connus :
 
 ## 5. Release
 
-Monter `version` dans `package.json`, réécrire `.github/release-notes.md` (sections `### Added` / `### Changed` / `### Fixed`, en anglais, seulement la nouvelle version) dans la même PR : au merge dans `dev`, `release.yml` publie `vX.Y.Z` (image GHCR + release GitHub ; rien si le tag existe déjà). Sinon : pousser un tag `vX.Y.Z`, ou « Run workflow » dans l'onglet Actions. Un suffixe `-beta.N` donne une pré-release sans l'étiquette `latest`.
+Monter `version` dans `package.json`, réécrire `.github/release-notes.md` (sections `### Added` / `### Changed` / `### Fixed`, en anglais, seulement la nouvelle version) dans la même PR : au merge dans `dev`, `release.yml` publie `vX.Y.Z` (image GHCR + release GitHub ; rien si le tag existe déjà). Sinon : pousser un tag `vX.Y.Z`, ou « Run workflow » dans l'onglet Actions. Un suffixe `-beta.N` donne une pré-release sans l'étiquette `latest`. Le 3 de chaque mois (`schedule`), l'image de la dernière version stable est reconstruite sans cache et republiée sous les mêmes tags, sans release GitHub.

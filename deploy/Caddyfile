@@ -2,9 +2,10 @@
 tierlists.example.com {
 	encode zstd gzip
 
+	# The app sends its own security headers (CSP, X-Frame-Options, nosniff…). HSTS belongs here,
+	# where HTTPS is certain: browsers will then refuse plain HTTP for this domain for a year.
 	header {
-		Referrer-Policy strict-origin-when-cross-origin
-		X-Content-Type-Options nosniff
+		Strict-Transport-Security "max-age=31536000"
 		-Server
 	}
 

@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { SECURITY_HEADERS } from './shared/utils/securityHeaders'
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
 
@@ -36,6 +38,21 @@ export default defineNuxtConfig({
     '/editor': { redirect: '/lists' },
   },
 
+  // Security headers on every response. Production only: the dev server (Vite) loads code in ways
+  // this policy would block.
+  $production: {
+    routeRules: {
+      '/**': { headers: { ...SECURITY_HEADERS } },
+    },
+  },
+
+  runtimeConfig: {
+    // NUXT_IMAGE_CACHE_MAX_MB: size cap of the cover cache on disk (oldest images deleted first).
+    imageCacheMaxMb: 1024,
+    // NUXT_TRUST_PROXY=true behind a reverse proxy, so the rate limits see each visitor's address.
+    trustProxy: false,
+  },
+
   typescript: {
     strict: true,
   },
@@ -45,6 +62,9 @@ export default defineNuxtConfig({
     storage: {
       // Disk cache for proxied cover images (mount this folder as a Docker volume).
       'img-cache': { driver: 'fs', base: './.data/img-cache' },
+      // Search results kept for an hour (defineCachedFunction). The default in-memory store never
+      // forgets an entry; this one keeps the most recent 20 MB.
+      'cache': { driver: 'lru-cache', max: 5000, maxSize: 20 * 1024 * 1024 },
     },
   },
 

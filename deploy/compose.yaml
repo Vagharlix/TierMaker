@@ -6,8 +6,16 @@ services:
   tiermaker:
     image: ghcr.io/vagharlix/tiermaker:latest
     restart: unless-stopped
+    environment:
+      # Caddy forwards each visitor's address: the per-visitor limits need it. The port is not
+      # published, so only Caddy can reach the app and the header cannot be forged.
+      NUXT_TRUST_PROXY: "true"
+      # Size cap of the cover cache, in MB (oldest images deleted first).
+      NUXT_IMAGE_CACHE_MAX_MB: "1024"
+    # A runaway process is restarted rather than allowed to take the whole server.
+    mem_limit: 512m
     volumes:
-      # Cover image cache (30 days). Lists are not stored on the server.
+      # Cover image cache (30 days, 1 GB at most). Lists are not stored on the server.
       - img-cache:/app/.data
 
   caddy:

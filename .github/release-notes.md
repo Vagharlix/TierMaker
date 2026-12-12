@@ -1,16 +1,17 @@
-### Added
-
-- Kitsu joins the anime search: works that AniList folds into others, such as prologues and split seasons, can now be found and added. MangaUpdates now also helps with manga and manhwa, not only novels.
-- MyAnimeList imports look for the works AniList does not know on Kitsu, then on MangaUpdates: real exports of 338 anime and 68 manga are now found in full.
-- Add a work by hand, as a last resort when no source knows it: a title, a year and a cover from your computer if you like. The link appears under the search results.
-- Tiers can be dragged into another order by their handle, besides their arrows.
-- A tierlist file received from a friend can be dropped on *My tierlists* to import it, and opened straight from the message that follows.
+Security fixes for running TierMaker on a server around the clock.
 
 ### Changed
 
-- The site is now made for computers only. On wide screens, the search, the details and *Unranked* stay in a column next to the tiers, so any cover can be dragged into any tier at any time, even after importing hundreds of works.
-- Sharing is grouped in a *Share* menu: the tierlist file to send, the image, and the spreadsheet. *Export PNG* is now *Export image*.
+- The cover cache on disk is capped at 1 GB (`NUXT_IMAGE_CACHE_MAX_MB`): past it, the oldest images are deleted. Images older than 30 days are fetched again.
+- The image proxy ignores the query string of a cover address, so each cover is cached once.
+- Search results from MangaUpdates and RanobeDB are kept in a store of fixed size (20 MB) instead of growing with every search.
+- Each visitor has request limits on the server's API. One visitor can no longer use up the MangaUpdates or RanobeDB budget for everyone. Behind a reverse proxy, set `NUXT_TRUST_PROXY=true` (already set in `deploy/compose.yaml`).
+- Every page is sent with security headers: Content-Security-Policy, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`. `deploy/Caddyfile` adds HSTS.
+- Covers in an imported tierlist file are kept only when they come from a known image host. A cover from another site would tell that site who opens the list.
+- The example `docker run` command and `compose.yaml` publish port 3000 on this machine only (`127.0.0.1:3000:3000`). Docker opens published ports past the firewall.
+- `deploy/compose.yaml` caps the app's memory at 512 MB.
+- On the 3rd of each month, the image of the latest version is rebuilt on an up-to-date Node and Debian.
 
 ### Fixed
 
-- The search box showed two clear buttons.
+- A failed write to the image cache (full disk) no longer fails the request: the cover is still shown.

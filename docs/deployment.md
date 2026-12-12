@@ -5,15 +5,17 @@ TierMaker is one Docker image, `ghcr.io/vagharlix/tiermaker`, for `linux/amd64` 
 ## Docker
 
 ```bash
-docker run -d --name tiermaker -p 3000:3000 -v tiermaker-data:/app/.data --restart unless-stopped ghcr.io/vagharlix/tiermaker:latest
+docker run -d --name tiermaker -p 127.0.0.1:3000:3000 -v tiermaker-data:/app/.data --restart unless-stopped ghcr.io/vagharlix/tiermaker:latest
 ```
 
-The site is then on port 3000. The image runs as the unprivileged `node` user and has a health check.
+The site is then on port 3000 of this machine only: remove `127.0.0.1:` to open it to the local network (Docker publishes ports past the firewall). The image runs as the unprivileged `node` user and has a health check.
 
 | Setting | Default | |
 | --- | --- | --- |
 | `PORT` | `3000` | Port the server listens on inside the container. |
-| `/app/.data` | volume | Cover image cache (`img-cache/`, 30 days). Can be deleted at any time. |
+| `NUXT_IMAGE_CACHE_MAX_MB` | `1024` | Size cap of the cover cache. Past it, the oldest images are deleted. |
+| `NUXT_TRUST_PROXY` | `false` | `true` behind a reverse proxy, so the per-visitor limits see each visitor's address. Never when port 3000 is reachable directly: the forwarded address could then be forged. |
+| `/app/.data` | volume | Cover image cache (`img-cache/`, 30 days, `NUXT_IMAGE_CACHE_MAX_MB` at most). Can be deleted at any time. |
 
 ## Docker Compose with HTTPS (Caddy)
 
@@ -27,7 +29,7 @@ The site is then on port 3000. The image runs as the unprivileged `node` user an
    docker compose up -d
    ```
 
-Behind another reverse proxy (nginx, Traefik…), forward the domain to port 3000 of the container; nothing else is needed.
+Behind another reverse proxy (nginx, Traefik…), forward the domain to port 3000 of the container and set `NUXT_TRUST_PROXY=true`. The proxy must replace any `X-Forwarded-For` sent by the visitor with the visitor's address (Caddy does by default; with nginx, `proxy_set_header X-Forwarded-For $remote_addr;`), and add `Strict-Transport-Security` on HTTPS.
 
 Without a domain, the site also works over plain HTTP on a local network (`http://server-ip:3000`). Browsers are then more likely to evict saved lists when space runs low, so visitors should export the lists they care about.
 
@@ -43,6 +45,22 @@ docker compose up -d
 or, without Compose, `docker pull` the new tag and recreate the container with the same volume. Nothing is migrated on the server: lists stay in browsers, and their format is checked and repaired when they are opened.
 
 Pin a version (`ghcr.io/vagharlix/tiermaker:0.1.0`) instead of `latest` to update only when you choose.
+
+On the 3rd of each month, the image of the latest version is rebuilt on an up-to-date Node and Debian and published again under the same tags. Pull it once a month, for instance with this crontab line in the folder of `compose.yaml`:
+
+```
+30 5 4 * * docker compose pull -q && docker compose up -d
+```
+
+GitHub pauses scheduled workflows after 60 days without activity on the repository: the monthly rebuild then needs a manual run (Actions → Release → Run workflow, with the latest tag).
+
+## Security
+
+- **Nothing to steal on the server**: no account, no database, no secret. Lists stay in visitors' browsers.
+- **Image proxy** (`/api/img`): HTTPS only, five known image hosts, no redirect, raster images only (no SVG), 5 MB and 10 s at most. The query string is dropped, so one cover is cached once. The cache is capped (`NUXT_IMAGE_CACHE_MAX_MB`).
+- **Per-visitor limits** on `/api/*`: 1,000 requests in a burst then 600 a minute; 40 then 30 a minute for MangaUpdates and RanobeDB (about half their budget); 400 then 200 a minute for covers fetched from a CDN. Above that, the visitor gets a 429 with `Retry-After`.
+- **Headers** on every page: a Content-Security-Policy (scripts from the site only, images from the site and the AniList and MyAnimeList CDNs, API calls to AniList and Kitsu only, no framing), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`. HSTS comes from the HTTPS proxy (`deploy/Caddyfile`).
+- **Shared files**: validated on import (20 MB and 5,000 works at most); covers from other sites are dropped.
 
 ## Load on the sources
 
