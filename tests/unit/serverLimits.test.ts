@@ -70,6 +70,13 @@ describe('takeToken', () => {
     expect(bucket.tokens).toBe(rule.capacity - 1)
   })
 
+  it('lets one visitor load 2,000 uncached covers at once (PNG export of a big list)', () => {
+    const rule = RATE_RULES.imageFetch
+    const bucket = { tokens: rule.capacity, updated: 0 }
+    const refused = Array.from({ length: 2000 }, (_, i) => takeToken(bucket, rule, i * 5)).filter(wait => wait > 0)
+    expect(refused).toEqual([])
+  })
+
   it('keeps one visitor under the sources’ budgets', () => {
     // MangaUpdates allows us 60 requests a minute (upstream.ts): a visitor gets about half.
     expect(RATE_RULES.search.perMinute).toBeLessThanOrEqual(30)

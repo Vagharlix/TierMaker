@@ -210,6 +210,38 @@ describe('resolveMalEntries', () => {
     expect(result.missing.map(entry => entry.malId)).toEqual(['7'])
   })
 
+  it('waits when our server asks to slow down, then goes on with the title lookups', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => url.startsWith('https://kitsu.app/')
+        ? json({ data: [], included: [] })
+        : json({ data: { Page: { media: [] } } })))
+      let calls = 0
+      const route = vi.fn(async (_path: string, options: { query: Record<string, string> }) => {
+        calls++
+        if (calls === 2) throw Object.assign(new Error('Too many requests'), { statusCode: 429, data: { data: { retryAfter: 2 } } })
+        return [{ ref: { provider: 'mangaupdates', id: options.query.q }, crossRefs: [], category: 'manga', title: { fallback: options.query.q }, year: 2020, coverUrl: '', isAdult: false }]
+      })
+      vi.stubGlobal('$fetch', route)
+      const waits: number[] = []
+      const pending = resolveMalEntries('manga', [
+        { malId: '1', title: 'First', score: 0, status: 'completed' },
+        { malId: '2', title: 'Second', score: 0, status: 'completed' },
+      ], (progress) => {
+        if (progress.waiting) waits.push(progress.waiting)
+      })
+      await vi.runAllTimersAsync()
+      const result = await pending
+      expect(waits).toEqual([2, 1])
+      expect(route).toHaveBeenCalledTimes(3)
+      expect(result.entries.map(entry => entry.media.title.fallback)).toEqual(['First', 'Second'])
+      expect(result.missing).toEqual([])
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('leaves works missing when Kitsu fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url.startsWith('https://kitsu.app/')
       ? new Response('', { status: 500 })
