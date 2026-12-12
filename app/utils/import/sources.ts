@@ -43,14 +43,17 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
-/** An AniList request that waits out the rate limit instead of failing (imports make many). */
+/**
+ * A request that waits out a rate limit instead of failing (imports make many): AniList's, or our
+ * server's when it says a source is busy (503) or this visitor asks too much (429).
+ */
 async function patiently<T>(request: () => Promise<T>, report: (seconds: number) => void, signal?: AbortSignal): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await request()
     }
     catch (error) {
-      if (!(error instanceof SourceError) || error.status !== 429 || attempt >= MAX_TRIES) throw error
+      if (!(error instanceof SourceError) || (error.status !== 429 && error.status !== 503) || attempt >= MAX_TRIES) throw error
       const seconds = error.retryAfter ?? 60
       for (let left = seconds; left > 0; left--) {
         report(left)
@@ -128,8 +131,11 @@ export async function fetchAniListEntries(
 }
 
 const BATCH = 50
-/** Title lookups on MangaUpdates go through our server, which allows 60 a minute. */
-const MAX_TITLE_LOOKUPS = 25
+/**
+ * Title lookups on MangaUpdates go through our server, which lets one visitor make about 30 a
+ * minute: past that, the import waits and goes on. The cap only bounds the wait (about 7 min).
+ */
+const MAX_TITLE_LOOKUPS = 200
 
 function entryFrom(result: SearchResult, status: string, score: number): ImportEntry | null {
   const normalized = normalizeStatus(status)
@@ -215,7 +221,11 @@ export async function resolveMalEntries(
     for (const malEntry of lookups) {
       let candidates: SearchResult[]
       try {
-        candidates = await fetchRoute<SearchResult[]>('/api/mangaupdates/search', { q: malEntry.title.slice(0, 100), category: 'any' }, signal)
+        candidates = await patiently(
+          () => fetchRoute<SearchResult[]>('/api/mangaupdates/search', { q: malEntry.title.slice(0, 100), category: 'any' }, signal),
+          waiting => report({ done: unique.length - missing.length + placed.size, total: unique.length, stage: 'mangaupdates', waiting }),
+          signal,
+        )
       }
       catch (error) {
         if (signal?.aborted) throw error
@@ -225,6 +235,7 @@ export async function resolveMalEntries(
       if (match) {
         place(malEntry, match)
         placed.add(malEntry.malId)
+        report({ done: unique.length - missing.length + placed.size, total: unique.length, stage: 'mangaupdates' })
       }
     }
     missing = missing.filter(entry => !placed.has(entry.malId))

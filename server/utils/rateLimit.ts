@@ -17,12 +17,15 @@ export interface RateBucket {
  * visitor cannot use up the sources' budgets (cf. upstream.ts) or fill the image cache.
  */
 export const RATE_RULES = {
-  /** Every /api request, cache hits included. */
+  /** Every /api request but covers (searches, work pages, icons). */
   api: { capacity: 1000, perMinute: 600 },
   /** MangaUpdates and RanobeDB routes: at most about half of their budget per minute. */
   search: { capacity: 40, perMinute: 30 },
-  /** Covers fetched from a CDN by /api/img (cache misses). */
-  imageFetch: { capacity: 400, perMinute: 200 },
+  /**
+   * Covers fetched from a CDN by /api/img (cache misses; cached covers are not limited). The burst
+   * lets the PNG export of a 2,000-work list fetch every cover at once.
+   */
+  imageFetch: { capacity: 2000, perMinute: 300 },
 } satisfies Record<string, RateRule>
 
 export type RateRuleName = keyof typeof RATE_RULES
